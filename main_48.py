@@ -172,21 +172,21 @@ except Exception:
     ZoneInfo = None
 
 # ========== إعدادات البوت ==========
-API_ID = 38875655
-API_HASH = "a9da3533e82b84e93823d047b5bcabb7"
-BOT_TOKEN = "8344538675:AAFKGVKPoe82W9C2HpbfCB6bTE-B75B-ygw"
+API_ID = int(os.environ.get("API_ID", "38875655"))
+API_HASH = os.environ.get("API_HASH", "a9da3533e82b84e93823d047b5bcabb7")
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9238971312:AAEHaIrJvPLV3D5M9UKC9dpch4ftfMCaC7o")
 OWNER_ID = 5971999624
 SOURCE_CHANNEL_URL = "https://t.me/vrtx2_bot"
 DEVELOPER_URL = "tg://openmessage?user_id=5971999624"
 DEVELOPER_URL2 ="tg://openmessage?user_id=7225672213"
-BOT_USERNAME = "COLOR_PYBOT"
+BOT_USERNAME = "@VRX_AI"
 
 # ========== الذكاء الاصطناعي (Gemini) ==========
 # GEMINI_API_KEY_BOT  : للرد جوه البوت (بعد /start)
 # GEMINI_API_KEY_CHAT : للرد في الشاتات (رسالة بتنتهي بكلمة ai). لو فاضي بيستخدم مفتاح البوت.
 # (تقدر تحط المفاتيح في متغيرات البيئة بنفس الأسماء بدل ما تكتبها هنا)
-GEMINI_API_KEY_BOT = os.environ.get("GEMINI_API_KEY_BOT", "AQ.Ab8RN6JXs0PqN93sq7gn1_bPtk8EvxVCzhkDpNiyZpT1HVkzEg")
-GEMINI_API_KEY_CHAT = os.environ.get("GEMINI_API_KEY_CHAT", "AQ.Ab8RN6IBi9_AMlyTbLazDn3bx6y9NJlUbkITm0YK7OOFyGTAKA")
+GEMINI_API_KEY_BOT = os.environ.get("GEMINI_API_KEY_BOT", "AQ.Ab8RN6LplhRHhk0cucUpITerrCAaB0hib4VAw5-EmS8W41EkcQ")
+GEMINI_API_KEY_CHAT = os.environ.get("GEMINI_API_KEY_CHAT", "AQ.Ab8RN6LplhRHhk0cucUpITerrCAaB0hib4VAw5-EmS8W41EkcQ")
 GEMINI_MODEL = "gemini-3.6-flash"   # مستقر وأحدث من 3.5 ومش مزحوم زي 3.8
 # لو الموديل الأساسي مزحوم (503) أو مش متاح، البوت بيجرب اللي بعده بالترتيب
 GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]
@@ -326,7 +326,7 @@ TELEGRAM_API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}"
 TIKWM_API_URL = "https://www.tikwm.com/api/"
 
 # مفتاح الـ API الخاص بـ TikWM
-TIKWM_API_KEY = "d4e84ea52447a3c6fd7a5ca16274d9d0"
+TIKWM_API_KEY = os.environ.get("TIKWM_API_KEY", "d4e84ea52447a3c6fd7a5ca16274d9d0")
 
 TIKWM_HEADERS = {
     'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -341,7 +341,7 @@ TIKWM_HEADERS = {
 YOUTUBE_API_URL = "https://ytstream-download-youtube-videos.p.rapidapi.com/dl"
 YOUTUBE_HEADERS = {
     "x-rapidapi-host": "ytstream-download-youtube-videos.p.rapidapi.com",
-    "x-rapidapi-key": "ccbf5c7fb7mshe66aa640fe34327p188362jsn8c8ef10771d3"
+    "x-rapidapi-key": os.environ.get("RAPIDAPI_KEY", "ccbf5c7fb7mshe66aa640fe34327p188362jsn8c8ef10771d3")
 }
 
 # API موحد (اختياري) لـ Facebook / Instagram / Twitter / Snapchat من RapidAPI:
@@ -452,7 +452,7 @@ async def _tiktok_via_tikwm(url):
         if not video_bytes:
             raise Exception("TikWM returned an empty video")
 
-        temp_file = f"tiktok_temp_{int(time.time())}.mp4"
+        temp_file = f"tiktok_temp_{uuid.uuid4().hex[:8]}.mp4"
         with open(temp_file, 'wb') as f:
             f.write(video_bytes)
         return temp_file, {'width': data.get('width'), 'height': data.get('height'), 'duration': data.get('duration')}
@@ -520,7 +520,7 @@ async def download_tiktok_video(url, chat_id):
 
 
 # ترتيب محاولات تحميل يوتيوب: لو عميل جاب 403 نجرّب اللي بعده (يوتيوب بيحجب عملاء حسب الفترة)
-_YT_CLIENT_ATTEMPTS = [["android_vr"], ["tv"], ["web_safari"], ["ios"], ["mweb"], None]
+_YT_CLIENT_ATTEMPTS = [["android_vr"], ["tv"], ["ios"], ["web_safari"], ["mweb"], ["web_embedded"], None]
 _ANSI_RE = re.compile(r"\x1b?\[[0-9;]*m")
 
 
@@ -553,10 +553,9 @@ class _YtSilentLogger:
 
 
 def _yt_format():
-    import shutil as _sh
     fmt = "b[ext=mp4][height<=1080]/b[height<=1080]/b"
-    if _sh.which("ffmpeg"):
-        fmt += "/bv*[height<=1080]+ba"
+    if _find_ffmpeg():
+        fmt += "/bv*[height<=1080]+ba/bv*+ba"
     return fmt
 
 
@@ -585,7 +584,7 @@ def _yt_download_via_api(url):
         raise Exception(data.get("message") or data.get("error") or "الـ API مرجّعش صيغة فيديو قابلة للتحميل")
     ok = [c for c in cands if 0 < c[0] <= 1080] or cands
     h, f = max(ok, key=lambda x: x[0])
-    filename = f"youtube_{vid}.mp4"
+    filename = f"youtube_{vid}_{uuid.uuid4().hex[:6]}.mp4"
     with requests.get(f["url"], stream=True, timeout=60) as resp:
         resp.raise_for_status()
         with open(filename, "wb") as fh:
@@ -645,10 +644,38 @@ def _yt_cookies_path():
     return None
 
 
+def _yt_download_via_cobalt(url):
+    """بديل مجاني للاستضافات عبر Cobalt/Piped API لما سيرفر الاستضافة يتحظر من يوتيوب"""
+    vid = extract_youtube_id(url) or uuid.uuid4().hex[:8]
+    for api_url in ("https://api.cobalt.tools/", "https://co.wuk.sh/api/json"):
+        try:
+            r = requests.post(
+                api_url,
+                headers={"Accept": "application/json", "Content-Type": "application/json", "User-Agent": _BROWSER_UA},
+                json={"url": url, "vQuality": "720", "filenamePattern": "basic"},
+                timeout=25,
+            )
+            if r.status_code != 200:
+                continue
+            data = r.json() or {}
+            dl_url = data.get("url")
+            if not dl_url and isinstance(data.get("picker"), list) and data["picker"]:
+                dl_url = data["picker"][0].get("url")
+            if dl_url:
+                filename = f"youtube_{vid}_{uuid.uuid4().hex[:6]}.mp4"
+                _download_url_to_file(dl_url, filename)
+                return filename, {"title": data.get("filename") or "YouTube Video", "id": vid}
+        except Exception:
+            continue
+    raise Exception("Cobalt fallback failed")
+
+
 async def download_youtube_video(url, chat_id=None):
     if re.search(r"youtube\.com/(?:post/|@[^/]+/community|channel/[^/]+/community)", url):
         raise Exception("الرابط ده منشور (Community Post) مش فيديو، وتحميل صور المنشورات مش مدعوم")
     cookies = _yt_cookies_path()
+    ff = _find_ffmpeg()
+    proxy = os.environ.get("YOUTUBE_PROXY", "").strip()
     last_err = None
     unavailable = False
     for clients in _YT_CLIENT_ATTEMPTS:
@@ -658,12 +685,19 @@ async def download_youtube_video(url, chat_id=None):
             'quiet': True,
             'no_warnings': True,
             'noplaylist': True,
-            'outtmpl': 'youtube_%(id)s.%(ext)s',
+            'nocheckcertificate': True,
+            'geo_bypass': True,
+            'source_address': '0.0.0.0',
+            'outtmpl': f'youtube_%(id)s_{uuid.uuid4().hex[:6]}.%(ext)s',
             'socket_timeout': 30,
             'retries': 3,
             'fragment_retries': 3,
             'merge_output_format': 'mp4',
         }
+        if ff:
+            opts['ffmpeg_location'] = ff
+        if proxy:
+            opts['proxy'] = proxy
         if clients:
             opts['extractor_args'] = {'youtube': {'player_client': clients}}
         if cookies and os.path.exists(cookies):
@@ -677,6 +711,10 @@ async def download_youtube_video(url, chat_id=None):
                 unavailable = True
                 break  # الفيديو نفسه مش متاح، مفيش فايدة من عميل تاني
     if not unavailable:
+        try:
+            return await asyncio.to_thread(_yt_download_via_cobalt, url)
+        except Exception:
+            pass
         try:
             return await asyncio.to_thread(_yt_download_via_api, url)
         except Exception as e2:
@@ -715,19 +753,25 @@ def _friendly_dl_error(platform, err):
 
 
 async def _ytdlp_generic(url, prefix, platform, cookiefile=None):
+    ff = _find_ffmpeg()
     ydl_opts = {
         'format': _yt_format(),
         'logger': _YtSilentLogger(),
         'quiet': True,
         'no_warnings': True,
         'noplaylist': True,
-        'outtmpl': f'{prefix}_%(id)s.%(ext)s',
+        'nocheckcertificate': True,
+        'geo_bypass': True,
+        'source_address': '0.0.0.0',
+        'outtmpl': f'{prefix}_%(id)s_{uuid.uuid4().hex[:6]}.%(ext)s',
         'socket_timeout': 60,
         'retries': 5,
         'fragment_retries': 5,
         'merge_output_format': 'mp4',
-        'http_headers': {'User-Agent': 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/139.0 Mobile Safari/537.36'},
+        'http_headers': {'User-Agent': _BROWSER_UA},
     }
+    if ff:
+        ydl_opts['ffmpeg_location'] = ff
     if cookiefile and os.path.exists(cookiefile):
         ydl_opts['cookiefile'] = cookiefile
     try:
@@ -785,49 +829,76 @@ def _social_via_rapidapi(url, prefix):
                 return 2
             return 1
         pick = max(vids, key=_q)
-        filename = f"{prefix}_{int(time.time())}.mp4"
+        filename = f"{prefix}_{uuid.uuid4().hex[:8]}.mp4"
         _download_url_to_file(pick["url"], filename)
         return filename, {"duration": data.get("duration")}
     if imgs:
-        filename = f"{prefix}_{int(time.time())}.jpg"
+        filename = f"{prefix}_{uuid.uuid4().hex[:8]}.jpg"
         _download_url_to_file(imgs[0]["url"], filename)
         return filename, {"is_photo": True}
     raise Exception("الـ API مرجّعش ميديا قابلة للتحميل")
 
 
 def _instagram_via_embed(url):
-    """محاولة مجانية من غير كوكيز عن طريق صفحة الـ embed في إنستجرام"""
+    """محاولة مجانية من غير كوكيز عن طريق صفحة الـ embed و og:video و GraphQL في إنستجرام"""
     m = re.search(r"/(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)", url)
     if not m:
         raise Exception("مش قادر أستخرج كود البوست من رابط إنستجرام")
     code = m.group(1)
-    r = requests.get(
+    for target in (
         f"https://www.instagram.com/p/{code}/embed/captioned/",
-        headers={"User-Agent": _BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"},
-        timeout=25,
-    )
-    if r.status_code != 200:
-        raise Exception(f"Instagram embed HTTP {r.status_code}")
-    page = r.text
-    for pat in (r'"video_url":"([^"]+)"', r'<video[^>]+src="([^"]+)"'):
-        vm = re.search(pat, page)
-        if vm:
-            vurl = vm.group(1).replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&")
-            filename = f"instagram_{code}.mp4"
-            _download_url_to_file(vurl, filename)
-            return filename, {}
-    for pat in (r'"display_url":"([^"]+)"', r'<img[^>]+class="EmbeddedMediaImage"[^>]+src="([^"]+)"'):
-        im = re.search(pat, page)
-        if im:
-            iurl = im.group(1).replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&")
-            filename = f"instagram_{code}.jpg"
-            _download_url_to_file(iurl, filename)
-            return filename, {"is_photo": True}
-    raise Exception("مقدرتش أستخرج الميديا من embed إنستجرام")
+        f"https://www.instagram.com/reel/{code}/embed/",
+        f"https://www.ddinstagram.com/p/{code}/",
+        f"https://www.vxinstagram.com/p/{code}/",
+    ):
+        try:
+            r = requests.get(
+                target,
+                headers={"User-Agent": _BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"},
+                timeout=20,
+                allow_redirects=True,
+            )
+            if r.status_code != 200:
+                continue
+            page = r.text
+            for pat in (
+                r'"video_url":"([^"]+)"',
+                r'<video[^>]+src="([^"]+)"',
+                r'<meta[^>]+property="og:video(?::secure_url)?"[^>]+content="([^"]+)"',
+                r'<meta[^>]+content="([^"]+)"[^>]+property="og:video(?::secure_url)?"',
+            ):
+                vm = re.search(pat, page)
+                if vm:
+                    vurl = vm.group(1).replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&")
+                    if vurl.startswith("http"):
+                        filename = f"instagram_{code}_{uuid.uuid4().hex[:6]}.mp4"
+                        _download_url_to_file(vurl, filename)
+                        return filename, {}
+        except Exception:
+            continue
+    # محاولة أخيرة عبر Cobalt API مجاني
+    for api_url in ("https://api.cobalt.tools/", "https://co.wuk.sh/api/json"):
+        try:
+            r = requests.post(
+                api_url,
+                headers={"Accept": "application/json", "Content-Type": "application/json", "User-Agent": _BROWSER_UA},
+                json={"url": url, "filenamePattern": "basic"},
+                timeout=20,
+            )
+            if r.status_code == 200:
+                data = r.json() or {}
+                dl_url = data.get("url") or (data.get("picker")[0].get("url") if isinstance(data.get("picker"), list) and data.get("picker") else None)
+                if dl_url:
+                    filename = f"instagram_{code}_{uuid.uuid4().hex[:6]}.mp4"
+                    _download_url_to_file(dl_url, filename)
+                    return filename, {}
+        except Exception:
+            continue
+    raise Exception("مقدرتش أستخرج الميديا من إنستجرام")
 
 
 async def download_instagram_video(url, chat_id=None):
-    if "instagr.am" in _link_host(url):
+    if "instagr.am" in _link_host(url) or "/share/" in url:
         try:
             url = await asyncio.to_thread(_resolve_redirect_url, url)
         except Exception:
@@ -842,7 +913,7 @@ async def download_instagram_video(url, chat_id=None):
     try:
         return await asyncio.to_thread(_instagram_via_embed, url)
     except Exception as e2:
-        print(f"⚠️ Instagram embed فشل: {e2}")
+        print(f"⚠️ Instagram embed/fallback فشل: {e2}")
     if SOCIAL_API_KEY:
         try:
             return await asyncio.to_thread(_social_via_rapidapi, url, "instagram")
@@ -865,12 +936,12 @@ def _twitter_via_fx(url):
     vids = media.get("videos") or []
     if vids:
         v = max(vids, key=lambda x: int(x.get("height") or 0))
-        filename = f"twitter_{m.group(1)}.mp4"
+        filename = f"twitter_{m.group(1)}_{uuid.uuid4().hex[:6]}.mp4"
         _download_url_to_file(v["url"], filename)
         return filename, {"width": v.get("width"), "height": v.get("height"), "duration": int(v.get("duration") or 0) or None}
     photos = media.get("photos") or []
     if photos and photos[0].get("url"):
-        filename = f"twitter_{m.group(1)}.jpg"
+        filename = f"twitter_{m.group(1)}_{uuid.uuid4().hex[:6]}.jpg"
         _download_url_to_file(photos[0]["url"], filename)
         return filename, {"is_photo": True}
     raise Exception("no media in tweet")
@@ -888,12 +959,12 @@ def _twitter_via_vx(url):
     items = (r.json() or {}).get("media_extended") or []
     vids = [x for x in items if x.get("type") in ("video", "gif") and x.get("url")]
     if vids:
-        filename = f"twitter_{m.group(1)}.mp4"
+        filename = f"twitter_{m.group(1)}_{uuid.uuid4().hex[:6]}.mp4"
         _download_url_to_file(vids[0]["url"], filename)
         return filename, {}
     imgs = [x for x in items if x.get("type") == "image" and x.get("url")]
     if imgs:
-        filename = f"twitter_{m.group(1)}.jpg"
+        filename = f"twitter_{m.group(1)}_{uuid.uuid4().hex[:6]}.jpg"
         _download_url_to_file(imgs[0]["url"], filename)
         return filename, {"is_photo": True}
     raise Exception("no media in vxtwitter")
@@ -944,7 +1015,7 @@ def _facebook_via_html(url):
             vurl = (m.group(1).replace("\\/", "/").replace("\\u0025", "%")
                     .replace("\\u0026", "&").replace("&amp;", "&"))
             if vurl.startswith("http"):
-                filename = f"facebook_{int(time.time())}.mp4"
+                filename = f"facebook_{uuid.uuid4().hex[:8]}.mp4"
                 _download_url_to_file(vurl, filename)
                 return filename, {}
     raise Exception("مقدرتش أستخرج الفيديو من صفحة فيسبوك")
@@ -995,7 +1066,7 @@ def _snapchat_via_html(url):
         if m:
             vurl = m.group(1).replace("\\u002F", "/").replace("\\/", "/").replace("&amp;", "&")
             if vurl.startswith("http"):
-                filename = f"snapchat_{int(time.time())}.mp4"
+                filename = f"snapchat_{uuid.uuid4().hex[:8]}.mp4"
                 _download_url_to_file(vurl, filename)
                 return filename, {}
     for pat in (r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"',):
@@ -1003,7 +1074,7 @@ def _snapchat_via_html(url):
         if m:
             iurl = m.group(1).replace("&amp;", "&")
             if iurl.startswith("http"):
-                filename = f"snapchat_{int(time.time())}.jpg"
+                filename = f"snapchat_{uuid.uuid4().hex[:8]}.jpg"
                 _download_url_to_file(iurl, filename)
                 return filename, {"is_photo": True}
     raise Exception("مقدرتش أستخرج الميديا من سناب شات")
@@ -1056,6 +1127,8 @@ def get_db():
 def init_db():
     conn = get_db()
     c = conn.cursor()
+    c.execute("PRAGMA journal_mode=WAL;")
+    c.execute("PRAGMA synchronous=NORMAL;")
 
     c.execute('''CREATE TABLE IF NOT EXISTS users (
         user_id INTEGER PRIMARY KEY,
@@ -1163,6 +1236,20 @@ def init_db():
         owner_id INTEGER, chat_id INTEGER, name TEXT,
         UNIQUE(owner_id, chat_id)
     )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS ub_schedules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER,
+        payload_json TEXT,
+        interval_hours INTEGER,
+        next_run REAL,
+        active INTEGER DEFAULT 1,
+        created_at TEXT
+    )""")
+    c.execute("PRAGMA table_info(auto_replies)")
+    ar_cols = {r[1] for r in c.fetchall()}
+    for col_name in ("btn_text", "btn_url", "btn_style"):
+        if col_name not in ar_cols:
+            c.execute(f"ALTER TABLE auto_replies ADD COLUMN {col_name} TEXT")
 
     c.execute("""CREATE TABLE IF NOT EXISTS biz_chats (
         owner_id INTEGER, chat_id INTEGER, name TEXT, first_seen TEXT,
@@ -1276,69 +1363,11 @@ def init_db():
     c.execute("UPDATE promo_codes SET sub_type='paid' WHERE sub_type='free'")
     conn.commit()
     conn.close()
+    start_ub_sched_worker()
     print("✅ قاعدة البيانات جاهزة")
 
 
-def get_user(user_id):
-    conn = get_db()
-    c = conn.cursor()
-    try:
-        c.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
-        row = c.fetchone()
-        conn.close()
-        if row:
-            data = {
-                "id": row[0], "active": row[1], "sub": ("paid" if row[2] == "free" else row[2]), "expire": row[3],
-                "acc1": {
-                    "phone": row[4] or "", "session": row[5] or "", "clishe": row[6] or "",
-                    "media": row[7], "media_type": row[8] or "text",
-                    "delay": row[9] if row[9] is not None else 3, "status": row[10] or 1, "replies": row[11] or 0
-                },
-                "acc2": {
-                    "phone": row[12] or "", "session": row[13] or "", "clishe": row[14] or "",
-                    "media": row[15], "media_type": row[16] or "text",
-                    "delay": row[17] if row[17] is not None else 0, "status": row[18] or 1, "replies": row[19] or 0
-                },
-                "banned": row[20] if len(row) > 20 else 0,
-                "lang": row[21] if len(row) > 21 else 'ar',
-                "referral_count": row[22] if len(row) > 22 else 0,
-                "daily_downloads": row[23] if len(row) > 23 else 0,
-                "last_download_date": row[24] if len(row) > 24 else None
-            }
-            return data
-    except:
-        conn.close()
-    return None
-
-
-def save_user(user_id, data):
-    conn = get_db()
-    c = conn.cursor()
-    try:
-        c.execute("PRAGMA table_info(users)")
-        columns = [col[1] for col in c.fetchall()]
-        if 'lang' not in columns:
-            c.execute("ALTER TABLE users ADD COLUMN lang TEXT DEFAULT 'ar'")
-        if 'referral_count' not in columns:
-            c.execute("ALTER TABLE users ADD COLUMN referral_count INTEGER DEFAULT 0")
-        if 'daily_downloads' not in columns:
-            c.execute("ALTER TABLE users ADD COLUMN daily_downloads INTEGER DEFAULT 0")
-        if 'last_download_date' not in columns:
-            c.execute("ALTER TABLE users ADD COLUMN last_download_date TEXT")
-
-        c.execute('''INSERT OR REPLACE INTO users VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', (
-            user_id, data["active"], data["sub"], data["expire"],
-            data["acc1"]["phone"], data["acc1"]["session"], data["acc1"]["clishe"], data["acc1"]["media"],
-            data["acc1"]["media_type"], data["acc1"]["delay"], data["acc1"]["status"], data["acc1"]["replies"],
-            data["acc2"]["phone"], data["acc2"]["session"], data["acc2"]["clishe"], data["acc2"]["media"],
-            data["acc2"]["media_type"], data["acc2"]["delay"], data["acc2"]["status"], data["acc2"]["replies"],
-            data["banned"], data.get("lang", 'ar'), data.get("referral_count", 0),
-            data.get("daily_downloads", 0), data.get("last_download_date", None)
-        ))
-        conn.commit()
-    except Exception as e:
-        print(f"❌ خطأ في حفظ المستخدم: {e}")
-    conn.close()
+# (تم توحيد get_user و save_user في التعريف الأساسي بالأسماء الصريحة للأعمدة)
 
 
 def is_admin(user_id):
@@ -1440,16 +1469,16 @@ def format_date(date_str):
 def can_download(user_id):
     user = get_user(user_id)
     if not user:
-        return False, "❌ المستخدم غير موجود"
+        return False, "المستخدم غير موجود"
 
     if user["banned"] == 1:
-        return False, "❌ أنت محظور"
+        return False, "أنت محظور"
 
     if user["active"] == 0:
-        return False, "❌ اشتراكك منتهي، تواصل مع المطور للتفعيل"
+        return False, "اشتراكك منتهي، تواصل مع المطور للتفعيل"
 
     if is_admin(user_id):
-        return True, "✅ غير محدود (أدمن)"
+        return True, "غير محدود (أدمن)"
 
     today = datetime.now().strftime("%Y-%m-%d")
     last_date = user.get("last_download_date", "")
@@ -1462,7 +1491,7 @@ def can_download(user_id):
     if user["sub"] == "paid":
         max_downloads = MAX_VIP_DOWNLOADS
     else:
-        return False, "❌ ليس لديك اشتراك نشط"
+        return False, "ليس لديك اشتراك نشط"
 
     if user["daily_downloads"] >= max_downloads:
         return False, (
@@ -1476,7 +1505,7 @@ def can_download(user_id):
         )
 
     remaining = max_downloads - user["daily_downloads"]
-    return True, f"✅ متبقي {remaining} تحميل اليوم"
+    return True, f"متبقي {remaining} تحميل اليوم"
 
 
 def increment_download_count(user_id):
@@ -1547,22 +1576,7 @@ def redeem_promo(user_id, code):
     finally:
         conn.close()
 
-    expire = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
-    user = get_user(user_id)
-    if not user:
-        user = {"active": 1, "sub": "paid", "expire": expire,
-                "acc1": {"phone": "", "session": "", "clishe": "", "media": None, "media_type": "text", "delay": 0, "status": 1, "replies": 0},
-                "acc2": {"phone": "", "session": "", "clishe": "", "media": None, "media_type": "text", "delay": 0, "status": 1, "replies": 0},
-                "banned": 0, "daily_downloads": 0, "last_download_date": None}
-    else:
-        user["active"] = 1
-        user["sub"] = "paid"
-        user["expire"] = expire
-    save_user(user_id, user)
-    try:
-        _paid_cache.pop(user_id, None)
-    except NameError:
-        pass
+    add_paid_subscription(user_id, days=days)
     return days
 
 
@@ -1602,7 +1616,7 @@ def onboard_new_user(user_id):
 
 def onboard_message(kind):
     if kind == "trial":
-        return "<b>✅ تم تفعيل الفترة التجريبية لمدة 24 ساعة</b>"
+        return "<b>تم تفعيل الفترة التجريبية لمدة 24 ساعة</b>"
     if kind == "referral":
         return "<b>🎉 تم تفعيل اشتراك مدفوع لمدة يوم عن طريق الإحالة</b>"
     return None
@@ -1752,7 +1766,7 @@ def admin_stats_text(admin_id, name, username):
             f"اليوزر: {html.escape(str(uname))}\n"
             f"الايدي: <code>{admin_id}</code>\n"
             "─────────────────\n"
-            f"✅ فعّل اشتراك لـ <b>{distinct_count('activate')}</b> شخص\n"
+            f"فعّل اشتراك لـ <b>{distinct_count('activate')}</b> شخص\n"
             f"⛔ وقف اشتراك لـ <b>{distinct_count('deactivate')}</b> شخص\n"
             f"🎁 عمل <b>{total_count('promo')}</b> كود هدية\n"
             f"📢 عمل اذاعة <b>{total_count('broadcast')}</b> مرة\n"
@@ -2476,6 +2490,94 @@ else:
     pass
 
 
+_BC_LINK_RE = re.compile(r'(?:https?://[^\s<>"]+|(?:t\.me|telegram\.me)/[A-Za-z0-9_/+]+|@[A-Za-z][A-Za-z0-9_]{3,31})')
+
+
+def _extract_bc_links(raw_text, entities):
+    found = []
+    seen = set()
+    for m in _BC_LINK_RE.finditer(raw_text or ""):
+        raw = m.group(0)
+        if raw.startswith("@"):
+            url = "https://t.me/" + raw[1:]
+        elif raw.startswith(("t.me/", "telegram.me/")):
+            url = "https://" + raw
+        else:
+            url = raw
+        if url not in seen:
+            seen.add(url)
+            found.append({"raw": raw, "url": url})
+    for e in (entities or []):
+        if e.get("type") == "text_link" and e.get("url"):
+            u = e["url"]
+            if u not in seen:
+                seen.add(u)
+                found.append({"raw": "", "url": u})
+    return found
+
+
+def _strip_bc_links(b_payload, links):
+    new_p = dict(b_payload)
+    txt = new_p.get("text") or ""
+    for item in links:
+        if item.get("raw"):
+            txt = txt.replace(item["raw"], "")
+    txt = re.sub(r'[ \t]{2,}', ' ', txt)
+    txt = re.sub(r'\n{3,}', '\n\n', txt).strip()
+    if not txt and new_p.get("kind") == "text":
+        txt = "اضغط على الزر بالأسفل:"
+    new_p["text"] = txt
+    new_p["entities"] = []
+    return new_p
+
+
+def _run_admin_broadcast(admin_id, chat_id, b_payload, reply_markup=None):
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("SELECT user_id FROM users WHERE is_banned=0")
+    users = [r[0] for r in c.fetchall()]
+    conn.close()
+    count = 0
+    prefix = "من الادارة\n\n"
+    shift = len(prefix.encode("utf-16-le")) // 2
+    raw_text = b_payload.get("text") or ""
+    ents = [dict(e, offset=e.get("offset", 0) + shift) for e in (b_payload.get("entities") or [])]
+    b_kind = b_payload["kind"]
+    for uid in users:
+        try:
+            if b_kind == "text":
+                method = "sendMessage"
+                payload = {"chat_id": uid, "text": prefix + raw_text}
+                ents_key = "entities"
+            else:
+                method = _PAYLOAD_METHODS[b_kind]
+                payload = {"chat_id": uid, b_kind: b_payload["file_id"], "caption": prefix + raw_text}
+                ents_key = "caption_entities"
+            if ents:
+                payload[ents_key] = ents
+            if reply_markup:
+                payload["reply_markup"] = reply_markup
+            r = _tg_api(method, payload)
+            if not r.get("ok") and ents:
+                rest = [e for e in ents if e.get("type") != "custom_emoji"]
+                if len(rest) != len(ents):
+                    if rest:
+                        payload[ents_key] = rest
+                    else:
+                        payload.pop(ents_key, None)
+                    r = _tg_api(method, payload)
+            if r.get("ok"):
+                count += 1
+            time.sleep(0.05)
+        except Exception:
+            pass
+    log_admin_action(admin_id, "broadcast", None, count)
+    try:
+        bot.send_message(chat_id, f"تم الارسال لـ {count} عضو")
+    except Exception:
+        pass
+
+
 async def send_via_business(cl, chat_id, text, buttons):
     """البوت يبعت الرد بالنيابة عن حسابك (بيتبعت كأنه منك، واسم البوت بيظهر تحت الرسالة). الخاص بس."""
     if not isinstance(chat_id, int) or chat_id <= 0:
@@ -2764,9 +2866,9 @@ def transfer_menu_view(user_id, acc_num):
             "البوت يرد كأنك كتبت <code>01040164712 500</code> وتحتها أزرار نسخ أكواد التحويل.")
     markup = types.InlineKeyboardMarkup(row_width=2)
     if enabled:
-        markup.add(make_button("✅ تعطيل أكواد التحويل", callback_data=f"toggle_tc_{acc_num}", style="danger"))
+        markup.add(make_button("تعطيل أكواد التحويل", callback_data=f"toggle_tc_{acc_num}", style="danger"))
     else:
-        markup.add(make_button("❌ تفعيل أكواد التحويل", callback_data=f"toggle_tc_{acc_num}", style="success"))
+        markup.add(make_button("تفعيل أكواد التحويل", callback_data=f"toggle_tc_{acc_num}", style="success"))
     markup.add(make_button("➕ إضافة كلمة", callback_data=f"tc_add_{acc_num}", style="success"))
     markup.row(make_button("👁 عرض الكلمات", callback_data=f"tc_view_{acc_num}", style="primary"),
                make_button("🗑 حذف كلمة", callback_data=f"tc_del_{acc_num}", style="danger"))
@@ -2782,9 +2884,9 @@ def clock_fonts_menu(user_id, acc_num):
 
     # زرار التفعيل/التعطيل
     if enabled:
-        markup.add(make_button("✅ تعطيل الساعة الحية", callback_data=f"toggle_clock_{acc_num}", style="danger"))
+        markup.add(make_button("تعطيل الساعة الحية", callback_data=f"toggle_clock_{acc_num}", style="danger"))
     else:
-        markup.add(make_button("❌ تفعيل الساعة الحية", callback_data=f"toggle_clock_{acc_num}", style="success"))
+        markup.add(make_button("تفعيل الساعة الحية", callback_data=f"toggle_clock_{acc_num}", style="success"))
 
     # أزرار التنسيق (12 / 24)
     format_data = get_feature_data(user_id, acc_num, "clock_format")
@@ -3091,14 +3193,14 @@ def _owner_first_name(owner_id):
 
 def mb_section_view(user_id):
     blk = get_media_block(user_id)
-    text = ui_card("الميديا", ui_quote("اختار لكل نوع: سماح ✅ أو منع ❌.\nلو منعت نوع وحد بعته في الخاص، البوت يمسحه ويقوله إنك قافله.\n"
+    text = ui_card("الميديا", ui_quote("اختار لكل نوع: سماح أو منع.\nلو منعت نوع وحد بعته في الخاص، البوت يمسحه ويقوله إنك قافله.\n"
                                        "الاستثناءات: ناس يقدروا يبعتوا حتى لو النوع ممنوع."),
                    icon=E_TOP)
     markup = types.InlineKeyboardMarkup(row_width=2)
     btns = []
     for key, label, _ in MB_TYPES:
         on = blk.get(key, False)
-        btns.append(types.InlineKeyboardButton(text=f"{label}: {'منع ❌' if on else 'سماح ✅'}",
+        btns.append(types.InlineKeyboardButton(text=f"{label}: {'منع' if on else 'سماح'}",
                                                callback_data=f"mb_toggle_{key}", style=("danger" if on else "success")))
     markup.add(*btns)
     markup.add(types.InlineKeyboardButton(text=f"استثناء ({len(media_exceptions(user_id))})", callback_data="mb_exc", style="primary"))
@@ -3112,7 +3214,7 @@ def mb_exceptions_view(user_id):
                    + ("" if rows else "\n<i>مفيش استثناءات لسه.</i>"), icon=E_TOP)
     markup = types.InlineKeyboardMarkup(row_width=1)
     for rid, exc_id, name in rows:
-        markup.add(types.InlineKeyboardButton(text=f"❌ {name or exc_id}", callback_data=f"mb_exc_del_{rid}", style="danger"))
+        markup.add(types.InlineKeyboardButton(text=f"{name or exc_id}", callback_data=f"mb_exc_del_{rid}", style="danger"))
     markup.add(types.InlineKeyboardButton(text="➕ اضافة استثناء", callback_data="mb_exc_add", style="success"))
     markup.add(types.InlineKeyboardButton(text="رجوع", callback_data="mb_menu", style="danger", icon_custom_emoji_id='5877536313623711363'))
     return text, markup
@@ -3158,7 +3260,7 @@ def mb_return_to_main(message):
         except Exception:
             pass
     user_name = message.from_user.first_name
-    welcome_text = f"""<b>WELCOME</b> {user_name} <tg-emoji emoji-id='5251297255431892241'>👋</tg-emoji>\n\nمرحباً بك في ᥎᥆ᖇƚᥱꪎƚɦ᥆ꪀ ᥉᥆ᥙᖇᥴᥱ <tg-emoji emoji-id='5253589999168810882'>👋</tg-emoji>\n\n<blockquote>᥎᥆ᖇƚᥱꪎƚɦ᥆ꪀ  هو من أقوى يوتات الرد التلقائي في التليجرام </blockquote> <tg-emoji emoji-id='5253587761490849012'>👋</tg-emoji>\n\nاستخدم الازرار اسفل لتتحكم ب البوت <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji>"""
+    welcome_text = f"""<b>WELCOME</b> {user_name} <tg-emoji emoji-id='5251297255431892241'>👋</tg-emoji>\n\nمرحباً بك في ᥎᥆ᖇƚᥱꪎƚɦ᥆ꪀ ᥉᥆ᥙᖇᥴᥱ <tg-emoji emoji-id='5253589999168810882'>👋</tg-emoji>\n\n<blockquote>᥎᥆ᖇƚᥱꪎƚɦ᥆ꪀ  هو من أقوى بوتات الرد التلقائي في التليجرام </blockquote> <tg-emoji emoji-id='5253587761490849012'>👋</tg-emoji>\n\nاستخدم الازرار اسفل لتتحكم ب البوت <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji>"""
     bot.send_message(user_id, welcome_text, reply_markup=main_menu())
 
 
@@ -3289,7 +3391,7 @@ async def download_and_send_business(cid, chat_id, owner_id, url, plat):
         _biz_log_sent(cid, m)
     except Exception as e:
         print(f"❌ فشل تنزيل رابط من الشات: {e}")
-        _dm_owner(owner_id, f"❌ فشل تنزيل الفيديو ({plat['name']}): {str(e)[:300]}")
+        _dm_owner(owner_id, f"فشل تنزيل الفيديو ({plat['name']}): {str(e)[:300]}")
     finally:
         if filename and os.path.exists(filename):
             try:
@@ -3304,12 +3406,12 @@ async def handle_download(chat_id, url):
         bot.send_message(chat_id, msg)
         return
 
+    filename = None
+    info = None
     try:
-        loading_msg = bot.send_message(chat_id, "يتم جلب الفديو من السرفرات   <tg-emoji emoji-id='5443127283898405358'>👋</tg-emoji>")
+        loading_msg = bot.send_message(chat_id, "يتم جلب الفيديو من السيرفرات   <tg-emoji emoji-id='5443127283898405358'>👋</tg-emoji>")
 
         low = url.lower()
-        filename = None
-        info = None
 
         plat = match_video_platform(url)
         if plat:
@@ -3359,7 +3461,7 @@ async def handle_download(chat_id, url):
 
     except Exception as e:
         print(f"❌ خطأ في التحميل: {e}")
-        bot.send_message(chat_id, f"❌ فشل التحميل: {str(e)}")
+        bot.send_message(chat_id, f"فشل التحميل: {str(e)}")
         if filename and os.path.exists(filename):
             try:
                 os.remove(filename)
@@ -3412,7 +3514,7 @@ def start_cmd(message):
 
     if user and user["banned"] == 1:
         send_typing_action(user_id)
-        send_with_effect(user_id, "<b>قام المطور بحظرك من استخدام البوت</b> <tg-emoji emoji-id='6195177822659546279'>👋</tg-emoji>\n\n<u>إذا كنت تريد فك الحظر تواكل مع المطور</u> <tg-emoji emoji-id='5965186717710292021'>👋</tg-emoji>\n\n <a href=https://t.me/S_CT_5>DEVELOPER <tg-emoji emoji-id='6192476580288138687'>👋</tg-emoji>", parse_mode=None)
+        send_with_effect(user_id, "<b>قام المطور بحظرك من استخدام البوت</b> <tg-emoji emoji-id='6195177822659546279'>👋</tg-emoji>\n\n<u>إذا كنت تريد فك الحظر تواصل مع المطور</u> <tg-emoji emoji-id='5965186717710292021'>👋</tg-emoji>\n\n <a href='https://t.me/S_CT_5'>DEVELOPER <tg-emoji emoji-id='6192476580288138687'>👋</tg-emoji></a>", parse_mode=None)
         return
 
     if user and user["active"] == 1 and user["expire"]:
@@ -3491,7 +3593,7 @@ def ui_card(title, body="", icon=None, tip=None):
 
 
 def ui_state(on):
-    return "شغال ✅" if on else "واقف ❌"
+    return "مفعل" if on else "معطل"
 
 
 INPUT_PLACEHOLDER = "᥎᥆ᖇƚᥱꪎƚɦ᥆ꪀ"
@@ -3817,10 +3919,155 @@ def _run_ub_delete(owner_id, cid, bid):
         pass
 
 
+def ub_client_name(owner_id, chat_id):
+    """يجيب first_name العميل من الداتابيز أو تليجرام بدون يوزر أو آيدي إلا لو مفيش اسم"""
+    row = _db_fetchall("SELECT name FROM biz_chats WHERE owner_id=? AND chat_id=?", (owner_id, chat_id))
+    if row and row[0][0] and not str(row[0][0]).strip().isdigit():
+        return str(row[0][0]).strip()
+    try:
+        ch = bot.get_chat(chat_id)
+        fname = (getattr(ch, "first_name", None) or "").strip()
+        if fname:
+            _db_execute(
+                "INSERT OR REPLACE INTO biz_chats (owner_id, chat_id, name, first_seen) VALUES (?, ?, ?, COALESCE((SELECT first_seen FROM biz_chats WHERE owner_id=? AND chat_id=?), ?))",
+                (owner_id, chat_id, fname, owner_id, chat_id, datetime.now().strftime("%Y-%m-%d %H:%M"))
+            )
+            return fname
+    except Exception:
+        pass
+    return str(chat_id)
+
+
+def ub_schedules_list(owner_id):
+    return _db_fetchall(
+        "SELECT id, payload_json, interval_hours, next_run, active, created_at FROM ub_schedules WHERE owner_id=? ORDER BY id DESC",
+        (owner_id,)
+    )
+
+
+def ub_schedules_view(user_id):
+    rows = ub_schedules_list(user_id)
+    text = (
+        "<blockquote>• الإذاعة المجدولة</blockquote>\n\n"
+        "<b>هنا تقدر تكتب رسالة وتحدد تتبعت تلقائياً كل كام ساعة (من ساعة لحد 24 ساعة).</b>\n"
+        "<i>معمولة مخصوص عشان تقدر تكتب ذكر زي: «صلي علي النبي ❤» عشان كلنا ناخد ثواب، أو أي رسالة تذكير لعملائك تلقائياً.</i>\n\n"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    if not rows:
+        text += "<blockquote>مفيش إذاعة مجدولة حالياً</blockquote>"
+    else:
+        for sid, pjson, hrs, nxt, active, created in rows:
+            try:
+                p = json.loads(pjson)
+                prev = payload_preview(p)[:60]
+            except Exception:
+                prev = "رسالة"
+            st_lbl = "مفعل" if active else "معطل"
+            nxt_str = datetime.fromtimestamp(nxt).strftime("%Y-%m-%d %H:%M") if nxt else "-"
+            text += (
+                f"<blockquote><b>• رقم #{sid}</b> ({st_lbl}) — كل <b>{hrs}</b> ساعة\n"
+                f"<b>• الإرسال الجاي:</b> {nxt_str}\n"
+                f"• {html.escape(prev)}</blockquote>\n"
+            )
+            tog_lbl = f"تعطيل #{sid}" if active else f"تفعيل #{sid}"
+            markup.row(
+                make_button(tog_lbl, callback_data=f"ub_sched_toggle_{sid}", style="primary"),
+                make_button(f"حذف #{sid}", callback_data=f"ub_sched_del_{sid}", style="danger"),
+            )
+    markup.add(make_button("إضافة إذاعة مجدولة", callback_data="ub_sched_add", style="success"))
+    markup.add(make_button("رجوع", callback_data="ub_menu", style="danger"))
+    return text, markup
+
+
+def ub_targeted_view(user_id, page=1):
+    st = user_states.get(user_id) or {}
+    clients = st.get("clients") or []
+    selected = set(st.get("selected") or [])
+    per_page = 10
+    total_pages = max(1, (len(clients) + per_page - 1) // per_page)
+    page = max(1, min(page, total_pages))
+    st["page"] = page
+    user_states[user_id] = st
+
+    start = (page - 1) * per_page
+    chunk = clients[start:start + per_page]
+
+    text = (
+        f"<blockquote>• إذاعة لأشخاص معينة (صفحة {page} من {total_pages})</blockquote>\n\n"
+        f"<b>اختار العملاء اللي عايز تبعتلهم الرسالة واضغط «تم» لما تخلص:</b>\n"
+        f"<blockquote>المختارين حالياً: <b>{len(selected)}</b> عميل</blockquote>"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    pair = []
+    for cid_int, cname in chunk:
+        lbl = f"✓ {cname}" if cid_int in selected else cname
+        pair.append(make_button(lbl[:32], callback_data=f"ub_tgt_tog_{cid_int}", style=("success" if cid_int in selected else "primary")))
+        if len(pair) == 2:
+            markup.row(*pair)
+            pair = []
+    if pair:
+        markup.row(*pair)
+
+    if total_pages > 1:
+        if page == 1:
+            markup.row(make_button("التالي", callback_data=f"ub_tgt_page_{page + 1}", style="primary"))
+        elif page == total_pages:
+            markup.row(make_button("خلف", callback_data=f"ub_tgt_page_{page - 1}", style="primary"))
+        else:
+            markup.row(
+                make_button("خلف", callback_data=f"ub_tgt_page_{page - 1}", style="primary"),
+                make_button("التالي", callback_data=f"ub_tgt_page_{page + 1}", style="primary"),
+            )
+
+    markup.row(
+        make_button(f"تم ({len(selected)})", callback_data="ub_tgt_done", style="success"),
+        make_button("رجوع", callback_data="ub_menu", style="danger"),
+    )
+    return text, markup
+
+
+def _ub_sched_worker():
+    while True:
+        try:
+            now = time.time()
+            due = _db_fetchall(
+                "SELECT id, owner_id, payload_json, interval_hours FROM ub_schedules WHERE active=1 AND next_run <= ?",
+                (now,)
+            )
+            for sid, owner_id, pjson, hrs in due:
+                next_ts = now + max(1, int(hrs)) * 3600
+                _db_execute("UPDATE ub_schedules SET next_run=? WHERE id=?", (next_ts, sid))
+                cid = biz_conn.get(owner_id)
+                if not cid or owner_id in _ub_running:
+                    continue
+                try:
+                    payload = json.loads(pjson)
+                except Exception:
+                    continue
+                recips = ub_recipients(owner_id)
+                if recips:
+                    _ub_running.add(owner_id)
+                    threading.Thread(target=_run_user_broadcast, args=(owner_id, cid, payload, recips), daemon=True).start()
+        except Exception as e:
+            print(f"⚠️ خطأ في الإذاعة المجدولة: {e}")
+        time.sleep(30)
+
+
+_ub_sched_started = False
+
+
+def start_ub_sched_worker():
+    global _ub_sched_started
+    if not _ub_sched_started:
+        _ub_sched_started = True
+        threading.Thread(target=_ub_sched_worker, daemon=True).start()
+
+
 def ub_section_view(user_id):
     """صفحة (الاذاعة): آخر شير + النتيجة + الأزرار — عدّل الكلام والإيموجي من هنا"""
     last = ub_last_broadcast(user_id)
     exc_n = len(ub_exceptions(user_id))
+    sched_n = len([r for r in ub_schedules_list(user_id) if r[4] == 1])
     has_last = bool(last and last[6] == "done" and last[3] > 0)
 
     text = (f"<blockquote>• اذاعة لكل اللي بيكلموك <tg-emoji emoji-id='5793991000623943465'>👋</tg-emoji></blockquote>\n\n")
@@ -3833,14 +4080,17 @@ def ub_section_view(user_id):
                  f"<blockquote>{preview}</blockquote>\n\n")
     else:
         text += f"<blockquote><b>• آخر شير </b>مفيش شير سابق <tg-emoji emoji-id='6005570495603282482'>👋</tg-emoji></blockquote>\n\n"
-    text += (f"<blockquote><b>• الاستثناءات </b>{exc_n} <tg-emoji emoji-id='5877318502947229960'>👋</tg-emoji></blockquote>\n\n"
+    text += (f"<blockquote><b>• الاستثناءات </b>{exc_n} <tg-emoji emoji-id='5877318502947229960'>👋</tg-emoji></blockquote>\n"
+             f"<blockquote><b>• الإذاعات المجدولة المفعلة </b>{sched_n}</blockquote>\n\n"
              f"""<blockquote>شرح الميزة <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji></blockquote>
 
-<b>من هنا تقدر تبعت رسالة لكل اللي البوت شايفهم في حسابك (ماعدا الاستثناءات). البوت بيتخطى اللي عاملك بلوك والحسابات المحذوفة واللي حاطين رسوم نجوم أو محتاجين بريميوم</b>
+<b>من هنا تقدر تبعت رسالة لكل اللي البوت شايفهم في حسابك (ماعدا الاستثناءات)، أو تجدول إذاعة تلقائية كل 1-24 ساعة (مثلاً: صلي علي النبي ❤)، أو تختار أشخاص معينة تبعتلهم مباشرة.</b>
 """)
 
     markup = types.InlineKeyboardMarkup(row_width=1)
-    markup.add(make_button("بدء الشير", callback_data="ub_start", style="success", icon_custom_emoji_id="6034962180875490251"))
+    markup.add(make_button("بدء الشير للجميع", callback_data="ub_start", style="success", icon_custom_emoji_id="6034962180875490251"))
+    markup.add(make_button("إذاعة لأشخاص معينة", callback_data="ub_tgt_start", style="primary"))
+    markup.add(make_button(f"الإذاعة المجدولة ({sched_n})", callback_data="ub_sched_menu", style="primary"))
     if has_last:
         markup.add(make_button("حذف آخر شير", callback_data="ub_del_last", style="danger", icon_custom_emoji_id="5879896690210639947"))
     markup.add(make_button(f"الاستثناءات ({exc_n})", callback_data="ub_exc", style="primary", icon_custom_emoji_id="6008104758236156926"))
@@ -4656,7 +4906,7 @@ def _handle_unrestrict_callback(call):
         bot.answer_callback_query(call.id, "لا يمكنك استخدام ازرار الطرف الاخر", show_alert=True)
         return
     done = _fsub_exempt_clear(cid, chat_id) if which == "fsub" else _restriction_clear(cid, chat_id, which)
-    bot.answer_callback_query(call.id, "تم ✅" if done else "مفيش قيد حالياً")
+    bot.answer_callback_query(call.id, "تم" if done else "مفيش قيد حالياً")
     if done:
         if which == "fsub":
             txt = "<blockquote>تم تفعيل الاشتراك الاجباري لهذا العميل</blockquote>"
@@ -5743,14 +5993,14 @@ def _handle_callbacks_inner(call):
                 ok_msg = " تم حذف الكلمة بنجاح."
                 title = "<blockquote>• إدارة الكلمات الممنوعة  <tg-emoji emoji-id='5775887550262546277'>👋</tg-emoji></blockquote>"
                 count_label = "<b>عدد الكلمات <tg-emoji emoji-id='5891169510483823323'>👋</tg-emoji></b>"
-                hint = "<b> من الازرار اسفل يمكنك التحكم ب الكلمات الممنوعه <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji>"
+                hint = "<b>من الازرار اسفل يمكنك التحكم بالكلمات الممنوعة <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji></b>"
                 menu_markup = banned_words_menu(acc_num)
             else:
                 table = "force_sub_channels"
                 ok_msg = " تم حذف القناة بنجاح."
                 title = f"<blockquote>• إدارة الاشتراك الاجباري <tg-emoji emoji-id='5877318502947229960'>👋</tg-emoji></blockquote>"
                 count_label = "<b>عدد القنوات</b>"
-                hint = "<b> يمكنك اضافه قناة ولن يستطيع احد. مراسلتك الي إذا قام ب الاشتراك </b>"
+                hint = "<b> يمكنك اضافه قناة ولن يستطيع احد. مراسلتك إلا إذا قام ب الاشتراك </b>"
                 enabled = is_feature_enabled(user_id, acc_num, "force_sub")
                 menu_markup = force_sub_account_menu(acc_num, enabled)
             conn = get_db()
@@ -5777,7 +6027,7 @@ def _handle_callbacks_inner(call):
 
             set_feature_data(user_id, acc_num, "clock_format", fmt)
 
-            bot.answer_callback_query(call.id, f"✅ تم اختيار تنسيق {fmt} ساعة")
+            bot.answer_callback_query(call.id, f"تم اختيار تنسيق {fmt} ساعة")
 
             text = ("<b>🕐 الساعة الحية</b>\n\n"
                     "يضع البوت الساعة الحالية في خانة الاسم الأخير لحسابك ويحدثها تلقائياً كل دقيقة.\n\n"
@@ -5799,7 +6049,7 @@ def _handle_callbacks_inner(call):
             # تفعيل الساعة لو مش مفعلة
             set_feature_enabled(user_id, acc_num, "clock", True)
 
-            bot.answer_callback_query(call.id, "✅ تم تغيير شكل الساعة وتفعيلها")
+            bot.answer_callback_query(call.id, "تم تغيير شكل الساعة وتفعيلها")
 
             # تحديث القائمة
             text = ("<b>🕐 الساعة الحية</b>\n\n"
@@ -5850,7 +6100,7 @@ def _handle_callbacks_inner(call):
                     except Exception:
                         pass
             else:
-                bot.answer_callback_query(call.id, "❌ <b>اشترك اولاً في جميع القنوات لتتمكن من اشتخدام البوت</b>", show_alert=True)
+                bot.answer_callback_query(call.id, "<b>اشترك اولاً في جميع القنوات لتتمكن من استخدام البوت</b>", show_alert=True)
 
         elif data.startswith("menu_page_info_"):
             page_n = int(data.split("_")[-1])
@@ -5930,7 +6180,7 @@ def _handle_callbacks_inner(call):
 
         elif data.startswith("ub_exc_del_"):
             _db_execute("DELETE FROM ub_exceptions WHERE id=? AND owner_id=?", (int(data.split("_")[-1]), user_id))
-            bot.answer_callback_query(call.id, "✅ تم حذف الاستثناء")
+            bot.answer_callback_query(call.id, "تم حذف الاستثناء")
             t_, m_ = ub_exceptions_view(user_id)
             bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
 
@@ -5948,6 +6198,217 @@ def _handle_callbacks_inner(call):
             bot.edit_message_text(f"<blockquote>• جاري الارسال لـ {len(recips)} شخص <tg-emoji emoji-id='5985616167740379273'>👋</tg-emoji></blockquote>\n\n"
                                   "<b>هبعتلك تقرير لما أخلص</b>",
                                   call.message.chat.id, call.message.message_id, reply_markup=back_button("ub_menu"), parse_mode="HTML")
+
+        elif data == "ub_sched_menu":
+            user_states[user_id] = None
+            t_, m_ = ub_schedules_view(user_id)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data == "ub_sched_add":
+            user_states[user_id] = {"step": "awaiting_ub_sched_msg"}
+            bot.edit_message_text(
+                "<blockquote>• إضافة إذاعة مجدولة</blockquote>\n\n"
+                "<b>ابعت الرسالة اللي عايز تتبعت تلقائياً (مثلاً: صلي علي النبي ❤ عشان كلنا ناخد ثواب).</b>",
+                call.message.chat.id, call.message.message_id, reply_markup=back_button("ub_sched_menu"), parse_mode="HTML"
+            )
+
+        elif data.startswith("ub_sched_hrs_"):
+            st_ = user_states.get(user_id) or {}
+            payload = st_.get("payload")
+            if not payload:
+                bot.answer_callback_query(call.id, "الطلب انتهى، ابدأ من جديد", show_alert=True)
+                return
+            hrs = max(1, min(24, int(data.split("_")[-1])))
+            _db_execute(
+                "INSERT INTO ub_schedules (owner_id, payload_json, interval_hours, next_run, active, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+                (user_id, json.dumps(payload, ensure_ascii=False), hrs, time.time() + hrs * 3600, datetime.now().strftime("%Y-%m-%d %H:%M"))
+            )
+            user_states[user_id] = None
+            bot.answer_callback_query(call.id, f"تم تفعيل الإذاعة المجدولة كل {hrs} ساعة")
+            t_, m_ = ub_schedules_view(user_id)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("ub_sched_toggle_"):
+            sid = int(data.split("_")[-1])
+            row = _db_fetchall("SELECT active FROM ub_schedules WHERE id=? AND owner_id=?", (sid, user_id))
+            if row:
+                new_act = 0 if row[0][0] else 1
+                _db_execute("UPDATE ub_schedules SET active=? WHERE id=? AND owner_id=?", (new_act, sid, user_id))
+                bot.answer_callback_query(call.id, "تم التفعيل" if new_act else "تم التعطيل")
+            t_, m_ = ub_schedules_view(user_id)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("ub_sched_del_"):
+            sid = int(data.split("_")[-1])
+            _db_execute("DELETE FROM ub_schedules WHERE id=? AND owner_id=?", (sid, user_id))
+            bot.answer_callback_query(call.id, "تم حذف الإذاعة المجدولة")
+            t_, m_ = ub_schedules_view(user_id)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data == "ub_tgt_start":
+            user = get_user(user_id)
+            if not account_ready(user, 1):
+                bot.answer_callback_query(call.id, "اربط حسابك واشترك الأول", show_alert=True)
+                return
+            if user_id in _ub_running:
+                bot.answer_callback_query(call.id, "فيه اذاعة شغالة دلوقتي، استنى لما تخلص", show_alert=True)
+                return
+            user_states[user_id] = {"step": "awaiting_ub_tgt_msg"}
+            bot.edit_message_text(
+                "<blockquote>• إذاعة لأشخاص معينة</blockquote>\n\n"
+                "<b>ابعت الرسالة الأول، وبعدها هتفتحلك قائمة بأسماء عملائك تختار منهم اللي عايزه.</b>",
+                call.message.chat.id, call.message.message_id, reply_markup=back_button("ub_menu"), parse_mode="HTML"
+            )
+
+        elif data.startswith("ub_tgt_tog_"):
+            st_ = user_states.get(user_id) or {}
+            if st_.get("step") != "ub_tgt_pick":
+                bot.answer_callback_query(call.id, "الطلب انتهى، ابدأ من جديد", show_alert=True)
+                return
+            cid_int = int(data.split("_")[-1])
+            sel = set(st_.get("selected") or [])
+            if cid_int in sel:
+                sel.discard(cid_int)
+            else:
+                sel.add(cid_int)
+            st_["selected"] = list(sel)
+            user_states[user_id] = st_
+            t_, m_ = ub_targeted_view(user_id, st_.get("page", 1))
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("ub_tgt_page_"):
+            st_ = user_states.get(user_id) or {}
+            if st_.get("step") != "ub_tgt_pick":
+                bot.answer_callback_query(call.id, "الطلب انتهى، ابدأ من جديد", show_alert=True)
+                return
+            pg = int(data.split("_")[-1])
+            t_, m_ = ub_targeted_view(user_id, pg)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data == "ub_tgt_done":
+            st_ = user_states.get(user_id) or {}
+            if st_.get("step") != "ub_tgt_pick":
+                bot.answer_callback_query(call.id, "الطلب انتهى، ابدأ من جديد", show_alert=True)
+                return
+            sel = st_.get("selected") or []
+            if not sel:
+                bot.answer_callback_query(call.id, "اختار عميل واحد على الأقل الأول", show_alert=True)
+                return
+            payload = st_.get("payload")
+            cid = biz_conn.get(user_id)
+            if not payload or not cid or user_id in _ub_running:
+                bot.answer_callback_query(call.id, "الطلب انتهى أو الحساب مش متربط", show_alert=True)
+                return
+            user_states[user_id] = None
+            _ub_running.add(user_id)
+            threading.Thread(target=_run_user_broadcast, args=(user_id, cid, payload, sel), daemon=True).start()
+            bot.edit_message_text(
+                f"<blockquote>• جاري الإرسال لـ {len(sel)} شخص محدد</blockquote>\n\n<b>هبعتلك تقرير لما أخلص</b>",
+                call.message.chat.id, call.message.message_id, reply_markup=back_button("ub_menu"), parse_mode="HTML"
+            )
+
+        elif data == "ar_btn_add":
+            st_ = user_states.get(user_id) or {}
+            if st_.get("step") != "ar_ask_btn":
+                bot.answer_callback_query(call.id, "الطلب انتهى", show_alert=True)
+                return
+            st_["step"] = "awaiting_ar_btn_text"
+            user_states[user_id] = st_
+            bot.edit_message_text("<b>أرسل اسم الزر الذي سيظهر أسفل الرد التلقائي:</b>",
+                                  call.message.chat.id, call.message.message_id,
+                                  reply_markup=back_button(f"auto_reply_menu_{st_['acc_num']}"), parse_mode="HTML")
+
+        elif data == "ar_btn_skip":
+            st_ = user_states.get(user_id) or {}
+            if st_.get("step") != "ar_ask_btn":
+                bot.answer_callback_query(call.id, "الطلب انتهى", show_alert=True)
+                return
+            acc_num = st_["acc_num"]
+            conn = get_db()
+            c = conn.cursor()
+            c.execute(
+                "INSERT INTO auto_replies (user_id, acc_num, keyword, reply_text, media_id, media_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (user_id, acc_num, st_["keyword"], st_["reply_text"], st_["media_id"], st_["media_type"], datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+            )
+            conn.commit()
+            conn.close()
+            user_states[user_id] = None
+            bot.edit_message_text("<blockquote><b>تم اضافه الرد التلقائي بنجاح</b></blockquote>",
+                                  call.message.chat.id, call.message.message_id,
+                                  reply_markup=back_button(f"auto_reply_menu_{acc_num}"), parse_mode="HTML")
+
+        elif data.startswith("ar_btn_color_"):
+            st_ = user_states.get(user_id) or {}
+            if st_.get("step") != "ar_btn_color":
+                bot.answer_callback_query(call.id, "الطلب انتهى", show_alert=True)
+                return
+            color = data.split("_")[-1]
+            acc_num = st_["acc_num"]
+            conn = get_db()
+            c = conn.cursor()
+            c.execute(
+                "INSERT INTO auto_replies (user_id, acc_num, keyword, reply_text, media_id, media_type, btn_text, btn_url, btn_style, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (user_id, acc_num, st_["keyword"], st_["reply_text"], st_["media_id"], st_["media_type"],
+                 st_["btn_text"], st_["btn_url"], color, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+            )
+            conn.commit()
+            conn.close()
+            user_states[user_id] = None
+            bot.edit_message_text("<blockquote><b>تم اضافه الرد التلقائي مع الزر بنجاح</b></blockquote>",
+                                  call.message.chat.id, call.message.message_id,
+                                  reply_markup=back_button(f"auto_reply_menu_{acc_num}"), parse_mode="HTML")
+
+        elif data == "adm_bc_btn_no":
+            st_ = user_states.get(user_id) or {}
+            if st_.get("step") != "adm_bc_ask_btn":
+                bot.answer_callback_query(call.id, "الطلب انتهى", show_alert=True)
+                return
+            b_payload = st_["payload"]
+            user_states[user_id] = None
+            bot.edit_message_text("جاري الاذاعة...", call.message.chat.id, call.message.message_id)
+            threading.Thread(target=_run_admin_broadcast, args=(user_id, call.message.chat.id, b_payload, None), daemon=True).start()
+
+        elif data == "adm_bc_btn_yes":
+            st_ = user_states.get(user_id) or {}
+            if st_.get("step") != "adm_bc_ask_btn":
+                bot.answer_callback_query(call.id, "الطلب انتهى", show_alert=True)
+                return
+            links = st_["links"]
+            b_payload = _strip_bc_links(st_["payload"], links)
+            st_["payload"] = b_payload
+            st_["idx"] = 0
+            st_["buttons"] = []
+            st_["step"] = "awaiting_adm_bc_btn_name"
+            user_states[user_id] = st_
+            bot.edit_message_text(
+                f"<b>أرسل اسم الزر رقم 1 من {len(links)} للرابط:</b>\n<code>{html.escape(links[0]['url'])}</code>",
+                call.message.chat.id, call.message.message_id, parse_mode="HTML"
+            )
+
+        elif data.startswith("adm_bc_color_"):
+            st_ = user_states.get(user_id) or {}
+            if st_.get("step") != "adm_bc_color":
+                bot.answer_callback_query(call.id, "الطلب انتهى", show_alert=True)
+                return
+            color = data.split("_")[-1]
+            idx = st_["idx"]
+            links = st_["links"]
+            st_["buttons"].append({"text": st_["cur_btn_name"], "url": links[idx]["url"], "style": color})
+            idx += 1
+            if idx < len(links):
+                st_["idx"] = idx
+                st_["step"] = "awaiting_adm_bc_btn_name"
+                user_states[user_id] = st_
+                bot.edit_message_text(
+                    f"<b>أرسل اسم الزر رقم {idx + 1} من {len(links)} للرابط:</b>\n<code>{html.escape(links[idx]['url'])}</code>",
+                    call.message.chat.id, call.message.message_id, parse_mode="HTML"
+                )
+            else:
+                b_payload = st_["payload"]
+                rm_json = {"inline_keyboard": [[b] for b in st_["buttons"]]}
+                user_states[user_id] = None
+                bot.edit_message_text("جاري الاذاعة بالأزرار...", call.message.chat.id, call.message.message_id)
+                threading.Thread(target=_run_admin_broadcast, args=(user_id, call.message.chat.id, b_payload, rm_json), daemon=True).start()
 
         elif data == "wl_menu":
             user = get_user(user_id)
@@ -5970,7 +6431,7 @@ def _handle_callbacks_inner(call):
                 bot.answer_callback_query(call.id, "حدد رسالة الترحيب الأول", show_alert=True)
                 return
             set_feature_data(user_id, 1, "welcome_enabled", "0" if enabled else "1")
-            bot.answer_callback_query(call.id, "⏹ تم ايقاف الترحيب" if enabled else "✅ تم تشغيل الترحيب")
+            bot.answer_callback_query(call.id, "⏹ تم ايقاف الترحيب" if enabled else "تم تشغيل الترحيب")
             t_, m_ = wl_section_view(user_id)
             bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
 
@@ -6020,7 +6481,7 @@ def _handle_callbacks_inner(call):
                 did = int(data.split("_")[-1])
                 buttons_ = [b for b in buttons_ if b.get("id") != did]
                 set_feature_data(user_id, 1, "welcome_buttons", json.dumps(buttons_, ensure_ascii=False))
-                bot.answer_callback_query(call.id, "✅ تم حذف الزر")
+                bot.answer_callback_query(call.id, "تم حذف الزر")
             t_, m_ = wl_buttons_view(buttons_)
             bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
 
@@ -6036,7 +6497,7 @@ def _handle_callbacks_inner(call):
 
 مرحباً بك في ᥎᥆ᖇƚᥱꪎƚɦ᥆ꪀ ᥉᥆ᥙᖇᥴᥱ <tg-emoji emoji-id='5253589999168810882'>👋</tg-emoji>
 
-<blockquote>᥎᥆ᖇƚᥱꪎƚɦ᥆ꪀ  هو من أقوى يوتات الرد التلقائي في التليجرام </blockquote> <tg-emoji emoji-id='5253587761490849012'>👋</tg-emoji>
+<blockquote>᥎᥆ᖇƚᥱꪎƚɦ᥆ꪀ  هو من أقوى بوتات الرد التلقائي في التليجرام </blockquote> <tg-emoji emoji-id='5253587761490849012'>👋</tg-emoji>
 
 استخدم الازرار اسفل لتتحكم ب البوت <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji>"""
 
@@ -6085,7 +6546,7 @@ def _handle_callbacks_inner(call):
             blk = get_media_block(user_id)
             blk[key] = not blk.get(key, False)
             set_feature_data(user_id, 1, "media_block", json.dumps(blk))
-            bot.answer_callback_query(call.id, ("❌ تم منع " if blk[key] else "✅ تم السماح بـ ") + MB_LABEL[key][0])
+            bot.answer_callback_query(call.id, ("تم منع " if blk[key] else "تم السماح بـ ") + MB_LABEL[key][0])
             text_, markup_ = mb_section_view(user_id)
             bot.edit_message_text(text_, call.message.chat.id, call.message.message_id,
                                   reply_markup=markup_, parse_mode="HTML")
@@ -6104,7 +6565,7 @@ def _handle_callbacks_inner(call):
 
         elif data.startswith("mb_exc_del_"):
             _db_execute("DELETE FROM media_exceptions WHERE id=? AND user_id=?", (int(data.split("_")[-1]), user_id))
-            bot.answer_callback_query(call.id, "✅ تم حذف الاستثناء")
+            bot.answer_callback_query(call.id, "تم حذف الاستثناء")
             text_, markup_ = mb_exceptions_view(user_id)
             bot.edit_message_text(text_, call.message.chat.id, call.message.message_id,
                                   reply_markup=markup_, parse_mode="HTML")
@@ -6117,12 +6578,12 @@ def _handle_callbacks_inner(call):
             if data == "media_toggle":
                 new_on = not media_enabled(user_id)
                 set_feature_data(user_id, 1, "media_enabled", "1" if new_on else "0")
-                bot.answer_callback_query(call.id, "✅ تم تشغيل التنزيل" if new_on else "⏹ تم ايقاف التنزيل")
+                bot.answer_callback_query(call.id, "تم تشغيل التنزيل" if new_on else "⏹ تم ايقاف التنزيل")
             else:
                 cur = get_media_type(user_id)
                 new_t = MEDIA_TYPES[(MEDIA_TYPES.index(cur) + 1) % len(MEDIA_TYPES)]
                 set_feature_data(user_id, 1, "media_type", new_t)
-                bot.answer_callback_query(call.id, "✅ النوع: " + MEDIA_TYPE_LABELS[new_t])
+                bot.answer_callback_query(call.id, "النوع: " + MEDIA_TYPE_LABELS[new_t])
             text_, markup_ = media_section_view(user_id)
             bot.edit_message_text(text_, call.message.chat.id, call.message.message_id,
                                   reply_markup=markup_, parse_mode="HTML")
@@ -6135,7 +6596,7 @@ def _handle_callbacks_inner(call):
                 return
             new_mode = "chat" if get_media_mode(user_id) == "public" else "public"
             set_feature_data(user_id, 1, "media_mode", new_mode)
-            bot.answer_callback_query(call.id, "✅ الوضع: عام" if new_mode == "public" else "✅ الوضع: الدردشة فقط")
+            bot.answer_callback_query(call.id, "الوضع: عام" if new_mode == "public" else "الوضع: الدردشة فقط")
             text_, markup_ = media_section_view(user_id)
             bot.edit_message_text(text_, call.message.chat.id, call.message.message_id,
                                   reply_markup=markup_, parse_mode="HTML")
@@ -6143,7 +6604,7 @@ def _handle_callbacks_inner(call):
 
         elif data == "admin_management":
             if user_id != OWNER_ID:
-                bot.answer_callback_query(call.id, "❌ هذا القسم للمطور فقط", show_alert=True)
+                bot.answer_callback_query(call.id, "هذا القسم للمطور فقط", show_alert=True)
                 return
             send_typing_action(user_id)
             bot.edit_message_text(
@@ -6155,7 +6616,7 @@ def _handle_callbacks_inner(call):
 
         elif data == "admin_list":
             if user_id != OWNER_ID:
-                bot.answer_callback_query(call.id, "❌ هذا القسم للمطور فقط", show_alert=True)
+                bot.answer_callback_query(call.id, "هذا القسم للمطور فقط", show_alert=True)
                 return
             admins = get_all_admins()
             markup = types.InlineKeyboardMarkup(row_width=1)
@@ -6172,7 +6633,7 @@ def _handle_callbacks_inner(call):
 
         elif data.startswith("admin_detail_"):
             if user_id != OWNER_ID:
-                bot.answer_callback_query(call.id, "❌ هذا القسم للمطور فقط", show_alert=True)
+                bot.answer_callback_query(call.id, "هذا القسم للمطور فقط", show_alert=True)
                 return
             target_admin = int(data.split("_")[-1])
             info = next((a for a in get_all_admins() if a[0] == target_admin), None)
@@ -6187,7 +6648,7 @@ def _handle_callbacks_inner(call):
 
         elif data == "owner_add_admin":
             if user_id != OWNER_ID:
-                bot.answer_callback_query(call.id, "❌ هذا القسم للمطور فقط", show_alert=True)
+                bot.answer_callback_query(call.id, "هذا القسم للمطور فقط", show_alert=True)
                 return
             user_states[user_id] = {"step": "owner_adding_admin"}
             send_typing_action(user_id)
@@ -6203,25 +6664,25 @@ def _handle_callbacks_inner(call):
 
         elif data == "owner_del_admin":
             if user_id != OWNER_ID:
-                bot.answer_callback_query(call.id, "❌ هذا القسم للمطور فقط", show_alert=True)
+                bot.answer_callback_query(call.id, "هذا القسم للمطور فقط", show_alert=True)
                 return
 
             admins = get_all_admins()
             if not admins:
-                bot.answer_callback_query(call.id, "❌ لا يوجد أدمن لحذفهم", show_alert=True)
+                bot.answer_callback_query(call.id, "لا يوجد أدمن لحذفهم", show_alert=True)
                 return
 
             markup = types.InlineKeyboardMarkup(row_width=1)
             for admin_id, admin_name, admin_username in admins:
                 if admin_id != OWNER_ID:
-                    btn_text = f"❌ {admin_name} (@{admin_username})" if admin_username != "لا يوجد" else f"❌ {admin_name}"
+                    btn_text = f"{admin_name} (@{admin_username})" if admin_username != "لا يوجد" else f"{admin_name}"
                     markup.add(types.InlineKeyboardButton(
                         text=btn_text,
                         callback_data=f"confirm_del_admin_{admin_id}"
                     ))
 
             if not markup.keyboard:
-                bot.answer_callback_query(call.id, "❌ لا يوجد أدمن لحذفهم (المطور لا يمكن حذفه)", show_alert=True)
+                bot.answer_callback_query(call.id, "لا يوجد أدمن لحذفهم (المطور لا يمكن حذفه)", show_alert=True)
                 return
 
             markup.add(types.InlineKeyboardButton(text="رجوع", callback_data="admin_management", style="danger", icon_custom_emoji_id='5877536313623711363'))
@@ -6236,16 +6697,16 @@ def _handle_callbacks_inner(call):
 
         elif data.startswith("confirm_del_admin_"):
             if user_id != OWNER_ID:
-                bot.answer_callback_query(call.id, "❌ هذا القسم للمطور فقط", show_alert=True)
+                bot.answer_callback_query(call.id, "هذا القسم للمطور فقط", show_alert=True)
                 return
 
             target_id = int(data.split("_")[-1])
             if target_id == OWNER_ID:
-                bot.answer_callback_query(call.id, "❌ لا يمكن حذف المطور نفسه", show_alert=True)
+                bot.answer_callback_query(call.id, "لا يمكن حذف المطور نفسه", show_alert=True)
                 return
 
             remove_admin(target_id)
-            bot.answer_callback_query(call.id, f"✅ تم حذف الأدمن بنجاح!", show_alert=True)
+            bot.answer_callback_query(call.id, f"تم حذف الأدمن بنجاح!", show_alert=True)
 
             admins = get_all_admins()
             if not admins:
@@ -6273,7 +6734,7 @@ def _handle_callbacks_inner(call):
                 bot.edit_message_text("<blockquote>لا يوجد لديك خطة حاليا اشترك اولا</blockquote>  <tg-emoji emoji-id='5269450849536472770'>👋</tg-emoji>", call.message.chat.id, call.message.message_id, reply_markup=back_button(), parse_mode=None)
                 return
 
-            sub_type = "<b>مفعل ✅</b>" if user["active"] == 1 else "<b>غير مشترك ❌</b>"
+            sub_type = "<b>مفعل</b>" if user["active"] == 1 else "<b>غير مشترك</b>"
 
             today = datetime.now().strftime("%Y-%m-%d")
             last_date = user.get("last_download_date", "")
@@ -6355,7 +6816,7 @@ def _handle_callbacks_inner(call):
                 session_msg = f" <blockquote>كود جلسة حسابك الحالي{acc_num}</blockquote>\n\n" \
                               f"<code>{acc_data['session']}</code>\n\n" \
                               f"<i>اضغط علي الكود ليتم نسخه</i> <tg-emoji emoji-id='5951664751913213057'>👋</tg-emoji>\n" \
-                              f"<blockquote>تنبيه هام</blockquote> <tg-emoji emoji-id='5951685462245513801'>👋</tg-emoji> /n/n <b>إذا كان حسابك يعمل فإن هذا الكود صالح ويمكنك ربط حسابك به في اي بوت اخر بستخدام <tg-emoji emoji-id='5949367678849260568'>👋</tg-emoji> <blockquote>pyrogram</blockquote></b> /n/n <u>لا تشارك هذا الرمز مع احد</u> <tg-emoji emoji-id='5952019245628923139'>👋</tg-emoji>"
+                              f"<blockquote>تنبيه هام</blockquote> <tg-emoji emoji-id='5951685462245513801'>👋</tg-emoji>\n\n<b>إذا كان حسابك يعمل فإن هذا الكود صالح ويمكنك ربط حسابك به في أي بوت آخر باستخدام <tg-emoji emoji-id='5949367678849260568'>👋</tg-emoji> <code>pyrogram</code></b>\n\n<u>لا تشارك هذا الرمز مع أحد</u> <tg-emoji emoji-id='5952019245628923139'>👋</tg-emoji>"
                 try:
                     send_typing_action(user_id)
                     bot.send_message(user_id, session_msg, parse_mode=None)
@@ -6427,7 +6888,7 @@ def _handle_callbacks_inner(call):
                 return
             if biz_conn.get(user_id):
                 _finish_business_link(user_id, slot, biz_conn[user_id])
-                bot.answer_callback_query(call.id, "✅ تم الربط")
+                bot.answer_callback_query(call.id, "تم الربط")
             else:
                 bot.answer_callback_query(call.id, "لسه البوت مش مربوط، أضفه من Chatbots الأول", show_alert=True)
 
@@ -6529,18 +6990,19 @@ def _handle_callbacks_inner(call):
             acc_num = int(data.split("_")[-1])
             conn = get_db()
             c = conn.cursor()
-            c.execute("SELECT id, keyword, reply_text FROM auto_replies WHERE user_id=? AND acc_num=?", (user_id, acc_num))
+            c.execute("SELECT id, keyword, reply_text, btn_text FROM auto_replies WHERE user_id=? AND acc_num=?", (user_id, acc_num))
             rows = c.fetchall()
             conn.close()
 
             if not rows:
-                text = "<b>لا يوجد ار ردود تلقائية مضافه<tg-emoji emoji-id='5886285363869126932'>👋</tg-emoji>"
+                text = "<b>لا يوجد أي ردود تلقائية مضافة</b> <tg-emoji emoji-id='5886285363869126932'>👋</tg-emoji>"
             else:
                 text = "<blockquote><b>قائمة الردود التلقائية <tg-emoji emoji-id='5967412305338568701'>👋</tg-emoji></b></blockquote>\n\n"
                 for row in rows:
                     keyword = row[1]
                     reply = row[2][:30] if row[2] else "وسائط"
-                    text += f"• الكلمه <tg-emoji emoji-id='5879841310902324730'>👋</tg-emoji> <code>{keyword}</code>\n  الرد <tg-emoji emoji-id='5839380580080293813'>👋</tg-emoji> {reply}\n\n"
+                    binfo = f" | زر: [{html.escape(row[3])}]" if len(row) > 3 and row[3] else ""
+                    text += f"• الكلمه <tg-emoji emoji-id='5879841310902324730'>👋</tg-emoji> <code>{keyword}</code>\n  الرد <tg-emoji emoji-id='5839380580080293813'>👋</tg-emoji> {reply}{binfo}\n\n"
 
             send_typing_action(user_id)
             bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=back_button(f"auto_reply_menu_{acc_num}"), parse_mode="HTML")
@@ -6599,7 +7061,7 @@ def _handle_callbacks_inner(call):
 
             text = f"<blockquote>• إدارة الكلمات الممنوعة <tg-emoji emoji-id='5775887550262546277'>👋</tg-emoji></blockquote>\n\n"
             text += f"<b>عدد الكلمات {count} <tg-emoji emoji-id='5891169510483823323'>👋</tg-emoji></b>\n\n"
-            text += "<b> من الازرار اسفل يمكنك التحكم ب الكلمات الممنوعه <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji>"
+            text += "<b>من الازرار اسفل يمكنك التحكم بالكلمات الممنوعة <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji></b>"
 
             send_typing_action(user_id)
             bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=banned_words_menu(acc_num), parse_mode="HTML")
@@ -6670,7 +7132,7 @@ def _handle_callbacks_inner(call):
             count = c.fetchone()[0]
             conn.close()
 
-            text = f"<blockquote>• إدارة الكلمات الممنوعة  <tg-emoji emoji-id='5775887550262546277'>👋</tg-emoji></blockquote>\n\n <b>عدد الكلمات {count} <tg-emoji emoji-id='5891169510483823323'>👋</tg-emoji></b>\n\n<b> من الازرار اسفل يمكنك التحكم ب الكلمات الممنوعه <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji>"
+            text = f"<blockquote>• إدارة الكلمات الممنوعة  <tg-emoji emoji-id='5775887550262546277'>👋</tg-emoji></blockquote>\n\n <b>عدد الكلمات {count} <tg-emoji emoji-id='5891169510483823323'>👋</tg-emoji></b>\n\n<b>من الازرار اسفل يمكنك التحكم بالكلمات الممنوعة <tg-emoji emoji-id='5965180408403334732'>👋</tg-emoji></b>"
             send_typing_action(user_id)
             bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=banned_words_menu(acc_num), parse_mode="HTML")
 
@@ -6689,7 +7151,7 @@ def _handle_callbacks_inner(call):
             text = f"<blockquote>• إدارة الاشتراك الاجباري <tg-emoji emoji-id='5877318502947229960'>👋</tg-emoji></blockquote>\n\n"
             text += f"<b>• يمكنك اضافة قناه واحده <tg-emoji emoji-id='5875431869842985304'>👋</tg-emoji></b>\n"
             text += f"<blockquote><b> حالة الاشتراك الاجباري </b>{status_text} <tg-emoji emoji-id='5879585266426973039'>👋</tg-emoji></blockquote>\n\n"
-            text += "<b>• يمكنك اضافه قناة ولن يستطيع احد. مراسلتك الي إذا قام ب الاشتراك <tg-emoji emoji-id='5778423822940114949'>👋</tg-emoji></b>"
+            text += "<b>• يمكنك اضافه قناة ولن يستطيع احد. مراسلتك إلا إذا قام ب الاشتراك <tg-emoji emoji-id='5778423822940114949'>👋</tg-emoji></b>"
 
             send_typing_action(user_id)
             bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=force_sub_account_menu(acc_num, enabled, count), parse_mode="HTML")
@@ -6712,7 +7174,7 @@ def _handle_callbacks_inner(call):
             text = f"<blockquote>• إدارة الاشتراك الاجباري <tg-emoji emoji-id='5877318502947229960'>👋</tg-emoji></blockquote>\n\n"
             text += f"<b>• يمكنك اضافة قناه واحده <tg-emoji emoji-id='5875431869842985304'>👋</tg-emoji></b>\n"
             text += f"<blockquote><b> حالة الاشتراك الاجباري </b>{status_text} <tg-emoji emoji-id='5879585266426973039'>👋</tg-emoji></blockquote>\n\n"
-            text += "<b>• يمكنك اضافه قناة ولن يستطيع احد. مراسلتك الي إذا قام ب الاشتراك <tg-emoji emoji-id='5778423822940114949'>👋</tg-emoji></b>"
+            text += "<b>• يمكنك اضافه قناة ولن يستطيع احد. مراسلتك إلا إذا قام ب الاشتراك <tg-emoji emoji-id='5778423822940114949'>👋</tg-emoji></b>"
 
             send_typing_action(user_id)
             bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=force_sub_account_menu(acc_num, new_state, count), parse_mode="HTML")
@@ -6797,7 +7259,7 @@ def _handle_callbacks_inner(call):
             text = f"<blockquote>• إدارة الاشتراك الاجباري <tg-emoji emoji-id='5877318502947229960'>👋</tg-emoji></blockquote>\n\n"
             text += f"<b>• يمكنك اضافة قناه واحده <tg-emoji emoji-id='5875431869842985304'>👋</tg-emoji></b>\n"
             text += f"<blockquote><b> حالة الاشتراك الاجباري </b>{status_text} <tg-emoji emoji-id='5879585266426973039'>👋</tg-emoji></blockquote>\n\n"
-            text += "<b>• يمكنك اضافه قناة ولن يستطيع احد. مراسلتك الي إذا قام ب الاشتراك <tg-emoji emoji-id='5778423822940114949'>👋</tg-emoji></b>"
+            text += "<b>• يمكنك اضافه قناة ولن يستطيع احد. مراسلتك إلا إذا قام ب الاشتراك <tg-emoji emoji-id='5778423822940114949'>👋</tg-emoji></b>"
 
             send_typing_action(user_id)
             bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=force_sub_account_menu(acc_num, enabled, count), parse_mode="HTML")
@@ -6910,7 +7372,7 @@ def _handle_callbacks_inner(call):
 
         elif data == "referral_menu":
             referral_count = get_referral_count(user_id)
-            referral_link = f"https://t.me/{BOT_USERNAME}?start=ref_{user_id}"
+            referral_link = f"https://t.me/{BOT_USERNAME.lstrip('@')}?start=ref_{user_id}"
 
             text = f"<b>الإحالة</b> <tg-emoji emoji-id='5965263464480905148'>🎯</tg-emoji>\n\nرابط الإحالة الخاص بك <tg-emoji emoji-id='{5965180408403334732}'>👋</tg-emoji>\n\n"
             text += f" <tg-emoji emoji-id='5965058779224479098'>👋</tg-emoji> <code>{referral_link}</code>\n\n"
@@ -6924,7 +7386,7 @@ def _handle_callbacks_inner(call):
 
         elif data == "admin_referral_stats":
             if not is_admin(user_id):
-                bot.answer_callback_query(call.id, "❌ هذا الأمر للأدمن فقط", show_alert=True)
+                bot.answer_callback_query(call.id, "هذا الأمر للأدمن فقط", show_alert=True)
                 return
 
             total = get_referral_count_all()
@@ -6978,6 +7440,7 @@ def _handle_callbacks_inner(call):
                 "• <b>id / ايدي / حسابي</b>\n"
                 "• <b>العاب</b> — قايمة الألعاب (XO وارقام وحجر ورقة مقص واسئله)، اكتبها لوحدها من غير رد\n"
                 "• <b>احصائيات xo</b> أو <b>ارقام</b> أو <b>حجر</b> أو <b>اسئله</b> — نتايج اللعب مع الشخص اللي في الشات\n"
+                "• <b>انشاء</b> — يرد في نفس الشات بسنة إنشاء الحساب التقريبية (تقدير حسب الآيدي)\n"
                 "• <b>صيد المحذوف والمعدل والميديا</b></blockquote>"
             )
             markup = types.InlineKeyboardMarkup()
@@ -7021,9 +7484,9 @@ def _handle_callbacks_inner(call):
 
             markup = types.InlineKeyboardMarkup()
             if enabled:
-                markup.add(make_button("✅ تعطيل الآلة الحاسبة", callback_data=f"toggle_calc_{acc_num}", style="danger"))
+                markup.add(make_button("تعطيل الآلة الحاسبة", callback_data=f"toggle_calc_{acc_num}", style="danger"))
             else:
-                markup.add(make_button("❌ تفعيل الآلة الحاسبة", callback_data=f"toggle_calc_{acc_num}", style="success"))
+                markup.add(make_button("تفعيل الآلة الحاسبة", callback_data=f"toggle_calc_{acc_num}", style="success"))
             markup.add(make_button("رجوع", callback_data=f"acc_sec_{acc_num}", style="danger", icon_custom_emoji_id="5965029698000918602"))
 
             text = (f"<b>🧮 الآلة الحاسبة</b>\n\n"
@@ -7039,7 +7502,7 @@ def _handle_callbacks_inner(call):
             new_state = not is_feature_enabled(user_id, acc_num, "calculator")
             set_feature_enabled(user_id, acc_num, "calculator", new_state)
 
-            bot.answer_callback_query(call.id, "✅ تم التفعيل" if new_state else "❌ تم التعطيل", show_alert=True)
+            bot.answer_callback_query(call.id, "تم التفعيل" if new_state else "تم التعطيل", show_alert=True)
 
             # تحديث الصفحة
             enabled = new_state
@@ -7047,9 +7510,9 @@ def _handle_callbacks_inner(call):
 
             markup = types.InlineKeyboardMarkup()
             if enabled:
-                markup.add(make_button("✅ تعطيل الآلة الحاسبة", callback_data=f"toggle_calc_{acc_num}", style="danger"))
+                markup.add(make_button("تعطيل الآلة الحاسبة", callback_data=f"toggle_calc_{acc_num}", style="danger"))
             else:
-                markup.add(make_button("❌ تفعيل الآلة الحاسبة", callback_data=f"toggle_calc_{acc_num}", style="success"))
+                markup.add(make_button("تفعيل الآلة الحاسبة", callback_data=f"toggle_calc_{acc_num}", style="success"))
             markup.add(make_button("رجوع", callback_data=f"acc_sec_{acc_num}", style="danger", icon_custom_emoji_id="5965029698000918602"))
 
             text = (f"<b>🧮 الآلة الحاسبة</b>\n\n"
@@ -7142,7 +7605,7 @@ def _handle_callbacks_inner(call):
             saved = get_payment_methods(user_id, acc_num).get(method)
             text = (f"<blockquote><b>{info['name']} <tg-emoji emoji-id='5960672896060756972'>👋</tg-emoji></b></blockquote>\n\n"
                     "<b>• ادخل رقم الهاتف <tg-emoji emoji-id='5877316724830768997'>👋</tg-emoji></b>\n"
-                    "<b>• يمكنك كتابة اسمك بعد الرقم ولاكن قم ب الفصل بين الاثنين ب / از اكتب رقم هاتفك فقط الاسم ليس مهم <tg-emoji emoji-id='5886763041541853781'>👋</tg-emoji></b>")
+                    "<b>• يمكنك كتابة اسمك بعد الرقم ولاكن قم ب الفصل بين الاثنين ب / أو اكتب رقم هاتفك فقط الاسم ليس مهم <tg-emoji emoji-id='5886763041541853781'>👋</tg-emoji></b>")
             if saved:
                 text += f"\n\n<b>بيناتك المسجله حاليا <tg-emoji emoji-id='5883964170268840032'>👋</tg-emoji></b> <code>{html.escape(saved[0])}</code><tg-emoji emoji-id='5877301185639091664'>👋</tg-emoji> {html.escape(saved[1] or '')}"
             markup = types.InlineKeyboardMarkup(row_width=1)
@@ -7202,7 +7665,7 @@ def _handle_callbacks_inner(call):
             acc_num = int(data.split("_")[-1])
             new_state = not is_feature_enabled(user_id, acc_num, "transfer_codes")
             set_feature_enabled(user_id, acc_num, "transfer_codes", new_state)
-            bot.answer_callback_query(call.id, "✅ تم التفعيل" if new_state else "❌ تم التعطيل", show_alert=True)
+            bot.answer_callback_query(call.id, "تم التفعيل" if new_state else "تم التعطيل", show_alert=True)
             text, markup = transfer_menu_view(user_id, acc_num)
             send_typing_action(user_id)
             bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="HTML")
@@ -7236,7 +7699,7 @@ def _handle_callbacks_inner(call):
             acc_num = int(parts[3])
             row_id = int(parts[4])
             _db_execute("DELETE FROM transfer_words WHERE id=? AND user_id=?", (row_id, user_id))
-            bot.answer_callback_query(call.id, "✅ تم حذف الكلمة بنجاح.", show_alert=True)
+            bot.answer_callback_query(call.id, "تم حذف الكلمة بنجاح.", show_alert=True)
             text, markup = transfer_menu_view(user_id, acc_num)
             send_typing_action(user_id)
             bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode="HTML")
@@ -7249,7 +7712,7 @@ def _handle_callbacks_inner(call):
                 return
             markup = types.InlineKeyboardMarkup(row_width=1)
             for _id, w, p in words:
-                markup.add(make_button(f"❌ {w} ← {p}", callback_data=f"tc_del_confirm_{acc_num}_{_id}", style="danger"))
+                markup.add(make_button(f"{w} ← {p}", callback_data=f"tc_del_confirm_{acc_num}_{_id}", style="danger"))
             markup.add(make_button("رجوع", callback_data=f"tc_menu_{acc_num}", style="danger", icon_custom_emoji_id="5965029698000918602"))
             send_typing_action(user_id)
             bot.edit_message_text("اختر الكلمة اللي عايز تحذفها (هتتمسح مع رقمها):", call.message.chat.id, call.message.message_id,
@@ -7349,7 +7812,7 @@ def _handle_callbacks_inner(call):
             user_states[user_id] = {"step": "awaiting_id_to_ban"}
 
             send_typing_action(user_id)
-            bot.edit_message_text("ارسل ID المشتخدم <tg-emoji emoji-id='5951796461380312141'>👋</tg-emoji>", call.message.chat.id, call.message.message_id, reply_markup=admin_back_button(), parse_mode=None)
+            bot.edit_message_text("ارسل ID المستخدم <tg-emoji emoji-id='5951796461380312141'>👋</tg-emoji>", call.message.chat.id, call.message.message_id, reply_markup=admin_back_button(), parse_mode=None)
 
         elif data == "admin_unban_user":
             user_states[user_id] = {"step": "awaiting_id_to_unban"}
@@ -7413,7 +7876,8 @@ def handle_messages(message):
             and not ai_mode.get(user_id) and not text.startswith(("/", "http://", "https://"))):
         _days = redeem_promo(user_id, text)
         if _days:
-            bot.reply_to(message, f"<b>تم تفعيل كود الهدية بنجاح لمدة {_days} يوم 🎁</b>")
+            _u = get_user(user_id) or {}
+            bot.reply_to(message, f"<b>تم إضافة {_days} يوم لاشتراكك بنجاح 🎁\nينتهي في:</b> <code>{_u.get('expire', '-')}</code>", parse_mode="HTML")
             return
 
     # وضع الـ AI: بعد /start أي رسالة نص بتروح لـ Gemini
@@ -7476,15 +7940,54 @@ def handle_messages(message):
             bot.reply_to(message, "💎 هذه الميزة للمشتركين فقط، فعّل اشتراكك أولاً")
             return
 
-        conn = get_db()
-        c = conn.cursor()
-        c.execute("INSERT INTO auto_replies (user_id, acc_num, keyword, reply_text, media_id, media_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                  (user_id, acc_num, keyword, reply_text, media_id, media_type, datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
-        conn.commit()
-        conn.close()
+        user_states[user_id] = {
+            "step": "ar_ask_btn",
+            "acc_num": acc_num,
+            "keyword": keyword,
+            "reply_text": reply_text,
+            "media_id": media_id,
+            "media_type": media_type,
+        }
+        mk_ar = types.InlineKeyboardMarkup(row_width=2)
+        mk_ar.row(
+            make_button("إضافة زر رابط", callback_data="ar_btn_add", style="primary"),
+            make_button("حفظ بدون زر", callback_data="ar_btn_skip", style="success"),
+        )
+        mk_ar.add(make_button("إلغاء", callback_data=f"auto_reply_menu_{acc_num}", style="danger"))
+        bot.reply_to(message, "<b>هل تريد إضافة زر رابط (URL) أسفل الرد التلقائي؟</b>", parse_mode="HTML", reply_markup=mk_ar)
+        return
 
-        user_states[user_id] = None
-        bot.reply_to(message, "<blockquote><b>تم اضافه الرد التلقائي بنجاح <tg-emoji emoji-id='5843843420468024653'>👋</tg-emoji></b></blockquote>",parse_mode="HTML", reply_markup=back_button(f"auto_reply_menu_{acc_num}"))
+    elif step == "awaiting_ar_btn_text":
+        bname = (text or "").strip()
+        if not bname or len(bname) > 40:
+            bot.reply_to(message, "⚠️ اكتب اسم صحيح للزر (لحد 40 حرف).")
+            return
+        state["btn_text"] = bname
+        state["step"] = "awaiting_ar_btn_url"
+        user_states[user_id] = state
+        bot.reply_to(message, "<b>أرسل رابط الزر (URL) الذي سيفتح عند الضغط عليه:</b>", parse_mode="HTML",
+                     reply_markup=back_button(f"auto_reply_menu_{state['acc_num']}"))
+        return
+
+    elif step == "awaiting_ar_btn_url":
+        burl = (text or "").strip()
+        if burl.startswith(("t.me/", "telegram.me/")):
+            burl = "https://" + burl
+        elif burl.startswith("@"):
+            burl = "https://t.me/" + burl[1:]
+        if not re.match(r"^(https?://|tg://)\S+$", burl):
+            bot.reply_to(message, "⚠️ ابعت رابط صحيح يبدأ بـ https:// أو t.me/")
+            return
+        state["btn_url"] = burl
+        state["step"] = "ar_btn_color"
+        user_states[user_id] = state
+        mk_c = types.InlineKeyboardMarkup(row_width=3)
+        mk_c.row(
+            make_button("أحمر", callback_data="ar_btn_color_danger", style="danger"),
+            make_button("أزرق", callback_data="ar_btn_color_primary", style="primary"),
+            make_button("أخضر", callback_data="ar_btn_color_success", style="success"),
+        )
+        bot.reply_to(message, "<b>اختار لون الزر:</b>", parse_mode="HTML", reply_markup=mk_c)
         return
 
     elif step == "awaiting_banned_word":
@@ -7587,7 +8090,7 @@ def handle_messages(message):
             return
         save_payment_method(user_id, acc_num, method, phone, name)
         user_states[user_id] = None
-        msg_text = (f"✅ تم حفظ بيانات <b>{PAYMENT_METHODS[method]['name']}</b>\n"
+        msg_text = (f"تم حفظ بيانات <b>{PAYMENT_METHODS[method]['name']}</b>\n"
                     f"الرقم: <code>{html.escape(phone)}</code>")
         if name:
             msg_text += f"\nالاسم: {html.escape(name)}"
@@ -7637,6 +8140,65 @@ def handle_messages(message):
             ui_card("طلب الدفع وصلك", ui_kv("الرقم", f"<code>{phone}</code>") + "\n\n" + ui_quote(info['how']),
                     icon=E_VIP, tip="بعد ما تأكد الدفع ارجع هنا واضغط الزرار"),
             message.chat.id, wait_msg.message_id, reply_markup=mk, parse_mode="HTML")
+        return
+
+    if step == "awaiting_ub_sched_msg":
+        payload = extract_payload(message)
+        if not payload:
+            bot.reply_to(message, "⚠️ ابعت رسالة نص أو صورة أو فيديو أو ملف أو فويس.")
+            return
+        user_states[user_id] = {"step": "awaiting_ub_sched_hours", "payload": payload}
+        mk_h = types.InlineKeyboardMarkup(row_width=3)
+        mk_h.row(
+            make_button("كل ساعة", callback_data="ub_sched_hrs_1", style="primary"),
+            make_button("كل 3 ساعات", callback_data="ub_sched_hrs_3", style="primary"),
+            make_button("كل 6 ساعات", callback_data="ub_sched_hrs_6", style="primary"),
+        )
+        mk_h.row(
+            make_button("كل 12 ساعة", callback_data="ub_sched_hrs_12", style="primary"),
+            make_button("كل 24 ساعة", callback_data="ub_sched_hrs_24", style="primary"),
+        )
+        mk_h.add(make_button("رجوع", callback_data="ub_sched_menu", style="danger"))
+        bot.reply_to(
+            message,
+            "<b>اكتب عدد الساعات (من 1 لحد 24) أو اختار من الأزرار:</b>",
+            parse_mode="HTML", reply_markup=mk_h
+        )
+        return
+
+    if step == "awaiting_ub_sched_hours":
+        raw_h = normalize_digits((text or "").strip())
+        if not raw_h.isdigit() or not (1 <= int(raw_h) <= 24):
+            bot.reply_to(message, "⚠️ ابعت رقم ساعات صحيح من 1 إلى 24.")
+            return
+        hrs = int(raw_h)
+        payload = state.get("payload")
+        if not payload:
+            user_states[user_id] = None
+            return
+        _db_execute(
+            "INSERT INTO ub_schedules (owner_id, payload_json, interval_hours, next_run, active, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+            (user_id, json.dumps(payload, ensure_ascii=False), hrs, time.time() + hrs * 3600, datetime.now().strftime("%Y-%m-%d %H:%M"))
+        )
+        user_states[user_id] = None
+        t_, m_ = ub_schedules_view(user_id)
+        bot.reply_to(message, f"<b>تم حفظ الإذاعة المجدولة كل {hrs} ساعة</b>\n\n" + t_, parse_mode="HTML", reply_markup=m_)
+        return
+
+    if step == "awaiting_ub_tgt_msg":
+        payload = extract_payload(message)
+        if not payload:
+            bot.reply_to(message, "⚠️ ابعت رسالة نص أو صورة أو فيديو أو ملف أو فويس.")
+            return
+        recips = ub_recipients(user_id)
+        if not recips:
+            user_states[user_id] = None
+            bot.reply_to(message, "⚠️ مفيش عملاء متاحين حالياً.", reply_markup=back_button("ub_menu"))
+            return
+        clients = [(cid_int, ub_client_name(user_id, cid_int)) for cid_int in recips]
+        user_states[user_id] = {"step": "ub_tgt_pick", "payload": payload, "clients": clients, "selected": [], "page": 1}
+        t_, m_ = ub_targeted_view(user_id, 1)
+        bot.reply_to(message, t_, parse_mode="HTML", reply_markup=m_)
         return
 
     if step == "awaiting_ub_message":
@@ -7753,7 +8315,7 @@ def handle_messages(message):
                     (user_id, exc_id, exc_name or str(exc_id)))
         user_states[user_id] = None
         t_, m_ = mb_exceptions_view(user_id)
-        bot.reply_to(message, "✅ تم اضافة الاستثناء\n\n" + t_, reply_markup=m_)
+        bot.reply_to(message, "تم اضافة الاستثناء\n\n" + t_, reply_markup=m_)
         return
 
     if step == "awaiting_transfer_word":
@@ -7776,7 +8338,7 @@ def handle_messages(message):
             return
         is_new = add_transfer_word(user_id, acc_num, word, phone)
         user_states[user_id] = None
-        msg_text = (f"✅ تم {'اضافة' if is_new else 'تحديث'} الكلمة <b>{html.escape(word)}</b>\n"
+        msg_text = (f"تم {'اضافة' if is_new else 'تحديث'} الكلمة <b>{html.escape(word)}</b>\n"
                     f"الرقم المربوط: <code>{phone}</code>\n\n"
                     f"جرب تكتب في أي شات: <code>{html.escape(word)} 500</code>")
         bot.reply_to(message, msg_text, reply_markup=back_button(f"tc_menu_{acc_num}"))
@@ -7797,13 +8359,13 @@ def handle_messages(message):
 
             if target_id == OWNER_ID:
                 send_typing_action(user_id)
-                bot.reply_to(message, "❌ هذا هو المطور نفسه!")
+                bot.reply_to(message, "هذا هو المطور نفسه!")
                 user_states[user_id] = None
                 return
 
             if is_admin(target_id):
                 send_typing_action(user_id)
-                bot.reply_to(message, f"❌ المستخدم <code>{target_id}</code> هو أدمن بالفعل!")
+                bot.reply_to(message, f"المستخدم <code>{target_id}</code> هو أدمن بالفعل!")
                 user_states[user_id] = None
                 return
 
@@ -7812,7 +8374,7 @@ def handle_messages(message):
             send_typing_action(user_id)
             bot.reply_to(
                 message,
-                f"✅ <b>تم إضافة الأدمن بنجاح!</b>\n\n"
+                f"<b>تم إضافة الأدمن بنجاح!</b>\n\n"
                 f"👤 <b>الاسم:</b> {admin_name}\n"
                 f"🆔 <b>اليوزر:</b> {admin_username}\n"
                 f"🔢 <b>الايدي:</b> <code>{target_id}</code>"
@@ -7832,7 +8394,7 @@ def handle_messages(message):
 
         except ValueError:
             send_typing_action(user_id)
-            bot.reply_to(message, "❌ <b>الرجاء إرسال ID صحيح (أرقام فقط)</b>")
+            bot.reply_to(message, "<b>الرجاء إرسال ID صحيح (أرقام فقط)</b>")
         return
 
     if is_admin(user_id):
@@ -7853,7 +8415,7 @@ def handle_messages(message):
                 conn.close()
                 log_admin_action(user_id, "forcesub", ch, ch)
                 send_typing_action(user_id)
-                bot.reply_to(message, f"✅ تم إضافة الاشتراك الإجباري بنجاح:\n<code>{ch}</code> <tg-emoji emoji-id='5254002290259423382'>👋</tg-emoji>", parse_mode=None)
+                bot.reply_to(message, f"تم إضافة الاشتراك الإجباري بنجاح:\n<code>{ch}</code> <tg-emoji emoji-id='5254002290259423382'>👋</tg-emoji>", parse_mode=None)
             except:
                 send_typing_action(user_id)
                 bot.reply_to(message, "القناة موجودة مسبقاً أو حدث خطأ أثناء الحفظ")
@@ -8007,7 +8569,7 @@ def handle_messages(message):
                 st_display = "VIP"
                 log_admin_action(user_id, "promo", code, f"{days}d x{uses}")
 
-                promo_msg = f"<b>تم انشاء كود هدية الجديد بنجاح ✅</b>\n\n" \
+                promo_msg = f"<b>تم انشاء كود هدية الجديد بنجاح</b>\n\n" \
                             f"• <b>الكود (اضغط للنسخ):</b> <code>{code}</code> 📋\n" \
                             f"• <b>النوع:</b> {st_display}\n" \
                             f"• <b>المده:</b> {days} يوم\n" \
@@ -8071,47 +8633,46 @@ def handle_messages(message):
                 bot.reply_to(message, "<blockquote>ارسل ID صحيح (أرقام فقط)</blockquote>")
             return
 
-        elif step == "awaiting_broadcast" and text:
+        elif step == "awaiting_broadcast":
+            b_payload = extract_payload(message)
+            if not b_payload:
+                bot.reply_to(message, "⚠️ ابعت نص أو صورة أو فيديو أو ملف أو فويس.")
+                return
+            links = _extract_bc_links(b_payload.get("text") or "", b_payload.get("entities") or [])
+            if links:
+                user_states[user_id] = {"step": "adm_bc_ask_btn", "payload": b_payload, "links": links}
+                mk_b = types.InlineKeyboardMarkup(row_width=2)
+                mk_b.row(
+                    make_button("نعم، حولهم لأزرار", callback_data="adm_bc_btn_yes", style="success"),
+                    make_button("لا، أرسلها كما هي", callback_data="adm_bc_btn_no", style="danger"),
+                )
+                bot.reply_to(
+                    message,
+                    f"<b>تم اكتشاف {len(links)} رابط/يوزر في الرسالة. هل تريد تحويلهم إلى أزرار تحت الرسالة؟</b>",
+                    parse_mode="HTML", reply_markup=mk_b
+                )
+                return
             send_typing_action(user_id)
             bot.reply_to(message, "جاري الاذاعة...")
-            conn = get_db()
-            c = conn.cursor()
-            c.execute("SELECT user_id FROM users WHERE is_banned=0")
-            users = [r[0] for r in c.fetchall()]
-            conn.close()
-            count = 0
-            # النص الخام + التنسيق (عريض/مائل/اقتباس/رابط/ايموجي مميز...) زي ما اتكتب
-            raw_text = message.text if message.text is not None else (message.caption or "")
-            raw_ents = message.entities if message.text is not None else message.caption_entities
-            prefix = "من الادارة\n\n"
-            shift = len(prefix.encode("utf-16-le")) // 2
-            ents = _entities_to_list(raw_ents)
-            for e in ents:
-                e["offset"] = e.get("offset", 0) + shift
-            for uid in users:
-                try:
-                    payload = {"chat_id": uid, "text": prefix + raw_text}
-                    if ents:
-                        payload["entities"] = ents
-                    r = _tg_api("sendMessage", payload)
-                    if not r.get("ok") and ents:
-                        # لو الايموجي المميز اترفض نبعت بباقي التنسيق
-                        rest = [e for e in ents if e.get("type") != "custom_emoji"]
-                        if len(rest) != len(ents):
-                            if rest:
-                                payload["entities"] = rest
-                            else:
-                                payload.pop("entities", None)
-                            r = _tg_api("sendMessage", payload)
-                    if r.get("ok"):
-                        count += 1
-                    time.sleep(0.05)
-                except Exception:
-                    pass
-            log_admin_action(user_id, "broadcast", None, count)
-            send_typing_action(user_id)
-            bot.send_message(message.chat.id, f"تم الارسال لـ {count} عضو")
             user_states[user_id] = None
+            threading.Thread(target=_run_admin_broadcast, args=(user_id, message.chat.id, b_payload, None), daemon=True).start()
+            return
+
+        elif step == "awaiting_adm_bc_btn_name":
+            bname = (text or "").strip()
+            if not bname or len(bname) > 40:
+                bot.reply_to(message, "⚠️ اكتب اسم صحيح للزر (لحد 40 حرف).")
+                return
+            state["cur_btn_name"] = bname
+            state["step"] = "adm_bc_color"
+            user_states[user_id] = state
+            mk_c = types.InlineKeyboardMarkup(row_width=3)
+            mk_c.row(
+                make_button("أحمر", callback_data="adm_bc_color_danger", style="danger"),
+                make_button("أزرق", callback_data="adm_bc_color_primary", style="primary"),
+                make_button("أخضر", callback_data="adm_bc_color_success", style="success"),
+            )
+            bot.reply_to(message, f"<b>اختار لون الزر ({html.escape(bname)}):</b>", parse_mode="HTML", reply_markup=mk_c)
             return
 
     slot = state.get("slot")
@@ -8129,13 +8690,13 @@ def handle_messages(message):
             }
             bot.reply_to(
                 message,
-                f"✅ **تم إرسال كود التحقق إلى رقم:** `{phone}`\n\n"
+                f"**تم إرسال كود التحقق إلى رقم:** `{phone}`\n\n"
                 "📤 **أرسل الكود الذي وصلك الآن (انسخه بالضبط):**"
             )
         else:
             bot.reply_to(
                 message,
-                "❌ **فشل إرسال الكود!**\n"
+                "**فشل إرسال الكود!**\n"
                 "تأكد من صحة رقم الهاتف أو حاول مرة أخرى.\n\n"
                 "⚠️ ملاحظة: لو الرقم مستخدم في تلجرام للمرة الأولى، لازم تدخل الموقع يدوياً وتضبط الإعدادات."
             )
@@ -8154,7 +8715,7 @@ def handle_messages(message):
         if api_id and api_hash:
             bot.reply_to(
                 message,
-                f"✅ **تم استخراج بيانات API بنجاح!**\n\n"
+                f"**تم استخراج بيانات API بنجاح!**\n\n"
                 f"📌 **api_id:** `{api_id}`\n"
                 f"📌 **api_hash:** `{api_hash}`\n"
                 f"📌 **id:** `{message.from_user.id}`\n\n"
@@ -8165,7 +8726,7 @@ def handle_messages(message):
         else:
             bot.reply_to(
                 message,
-                "❌ **الكود غير صحيح!**\n"
+                "**الكود غير صحيح!**\n"
                 "تأكد من الكود وأعد المحاولة.\n\n"
                 "⚠️ لو مشتغلتش، ادخل my.telegram.org وانسخ الكود من رسالة التليجرام بالضبط."
             )
@@ -8173,39 +8734,15 @@ def handle_messages(message):
         return
 
     if step == "awaiting_promo" and text:
-        conn = get_db()
-        c = conn.cursor()
-        c.execute("SELECT days, sub_type, max_uses, used FROM promo_codes WHERE code = ?", (text.strip(),))
-        result = c.fetchone()
-        conn.close()
-
-        if not result:
+        days = redeem_promo(user_id, text)
+        if not days:
             send_typing_action(user_id)
-            bot.reply_to(message, "كود غير صحيح")
+            bot.reply_to(message, "كود غير صحيح أو منتهي")
             user_states[user_id] = None
             return
-
-        days, sub_type, max_uses, used = result
-        sub_type = "paid"  # مفيش اشتراك مجاني، حتى لو الكود قديم
-        conn = get_db()
-        c = conn.cursor()
-        if used + 1 >= max_uses:
-            c.execute("DELETE FROM promo_codes WHERE code = ?", (text.strip(),))
-        else:
-            c.execute("UPDATE promo_codes SET used = used + 1 WHERE code = ?", (text.strip(),))
-        conn.commit()
-        conn.close()
-
-        expire = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
-        if not user:
-            user = {"active": 1, "sub": sub_type, "expire": expire, "acc1": {"phone": "", "session": "", "clishe": "", "media": None, "media_type": "text", "delay": 0, "status": 1, "replies": 0}, "acc2": {"phone": "", "session": "", "clishe": "", "media": None, "media_type": "text", "delay": 0, "status": 1, "replies": 0}, "banned": 0, "daily_downloads": 0, "last_download_date": None}
-        else:
-            user["active"] = 1
-            user["sub"] = sub_type
-            user["expire"] = expire
-        save_user(user_id, user)
         send_typing_action(user_id)
-        bot.reply_to(message, f"<b>تم التفعيل بنجاح لمدة {days} يوم</b>")
+        _u = get_user(user_id) or {}
+        bot.reply_to(message, f"<b>تم إضافة {days} يوم لاشتراكك بنجاح\nينتهي في:</b> <code>{_u.get('expire', '-')}</code>", parse_mode="HTML")
         user_states[user_id] = None
         return
 
@@ -8272,7 +8809,7 @@ def handle_messages(message):
                             t.start()
 
                     send_typing_action(user_id)
-                    bot.reply_to(message, f"<blockquote><b>• تم تحديث زمن الرد التلقائي إلي {minutes} دقيقه <tg-emoji emoji-id='5778202206922608769'>👋</tg-emoji><b></blockquote>", reply_markup=back_button(f"offline_menu_{slot}"))
+                    bot.reply_to(message, f"<blockquote><b>• تم تحديث زمن الرد التلقائي إلى {minutes} دقيقة <tg-emoji emoji-id='5778202206922608769'>👋</tg-emoji></b></blockquote>", reply_markup=back_button(f"offline_menu_{slot}"))
                 else:
                     send_typing_action(user_id)
                     bot.reply_to(message, "<b>اشترك أولاً لتتمكن من تغيير وقت الرد</b>")
@@ -8404,7 +8941,7 @@ def _show_business_link(call, user, user_id):
         return
     if biz_conn.get(user_id):
         _finish_business_link(user_id, slot, biz_conn[user_id])
-        bot.answer_callback_query(call.id, "✅ تم الربط")
+        bot.answer_callback_query(call.id, "تم الربط")
         return
     user_states[user_id] = {"step": "awaiting_business", "slot": slot}
     mk = types.InlineKeyboardMarkup(row_width=1)
@@ -8414,7 +8951,7 @@ def _show_business_link(call, user, user_id):
         "<b>من هنا يمكنك ربط.حسابك ب البوت </b> <tg-emoji emoji-id='5931614414351372818'>👋</tg-emoji>\n\n"
         f"<b>• قم ب نسخ معرف البوت</b> \n<blockquote><code>@{get_inline_bot_username()}</code><tg-emoji emoji-id='5877301185639091664'>👋</tg-emoji></blockquote>"
         "<b>• <tg-emoji emoji-id='5877260593903177342'>👋</tg-emoji> الاعدادات  <tg-emoji emoji-id='5877536313623711363'>👋</tg-emoji> الحساب  <tg-emoji emoji-id='5883964170268840032'>👋</tg-emoji>  <tg-emoji emoji-id='5877536313623711363'>👋</tg-emoji> المحادثة الالية  <tg-emoji emoji-id='5785326857587003471'>👋</tg-emoji></b>\n"
-        f"<b>• الصق معرف البوت في في شرط البحث ثم اضغط اضافه<tg-emoji emoji-id='5778586619380503542'>👋</tg-emoji></b>\n\n"
+        f"<b>• الصق معرف البوت في في شريط البحث ثم اضغط اضافه<tg-emoji emoji-id='5778586619380503542'>👋</tg-emoji></b>\n\n"
         "<b>• اذهب للبوت مره اخري و استخدم المميزات <tg-emoji emoji-id='5874948844935974490'>👋</tg-emoji></b>\n\n"
         "<blockquote>• ملاحظة <tg-emoji emoji-id='5796440171364749940'>👋</tg-emoji>\n<b> تاكد من اعطاء البوت جميع صلاحيات ادارة الرسائل و ادارة الملف الشخصي كامله لتتمكن من استخدام جميع مميزات البوت دون اي عطل</b></blockquote>",
         call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
@@ -8638,8 +9175,6 @@ async def _biz_delete_ids(cid, chat_id, ids):
         deleted += len(ok)
     return deleted
 
-
-_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 
 
 # ================= ألعاب الشات (XO) =================
@@ -8973,7 +9508,7 @@ def _rps_text(g, last=None):
     names = g["names"]
     lines = []
     for uid in (g["owner_id"], g["partner_id"]):
-        mark = "تم ✅" if uid in g["choices"] else "لسه ⏳"
+        mark = "تم" if uid in g["choices"] else "لسه ⏳"
         lines.append(f"<b>{html.escape(names[uid])}</b>: {mark}")
     o, p_ = g["owner_id"], g["partner_id"]
     text = "✊ <b>حجر ورقة مقص</b>\n\n" + "\n".join(lines)
@@ -9728,6 +10263,36 @@ def _handle_game_callback(call):
         answer()
 
 
+def _estimate_tg_creation_year(uid):
+    try:
+        uid = int(uid)
+    except Exception:
+        return "غير معروف"
+    if uid < 100_000_000:
+        return "2013 - 2015"
+    if uid < 250_000_000:
+        return "2016"
+    if uid < 450_000_000:
+        return "2017"
+    if uid < 700_000_000:
+        return "2018"
+    if uid < 1_000_000_000:
+        return "2019"
+    if uid < 1_450_000_000:
+        return "2020"
+    if uid < 2_100_000_000:
+        return "2021"
+    if uid < 5_300_000_000:
+        return "2022"
+    if uid < 6_500_000_000:
+        return "2023"
+    if uid < 7_500_000_000:
+        return "2024"
+    if uid < 8_200_000_000:
+        return "2025"
+    return "2026"
+
+
 def _parse_owner_command(text):
     """بيرجع (نوع الأمر، قيمة) أو None لو الرسالة مش أمر"""
     raw = (text or "").strip()
@@ -9746,6 +10311,8 @@ def _parse_owner_command(text):
             return ("stats", game_key)
     if cmd == "حسابي":
         return ("me", None)
+    if cmd in ("انشاء", "انشاء الحساب", "تاريخ الانشاء"):
+        return ("created_year", None)
     if cmd in ("id", "ايدي"):
         return ("id", None)
     if cmd in ("كتم", "اكتم"):
@@ -10427,6 +10994,22 @@ async def _owner_command(cl, bm, message, cid, owner_id, slot, text):
             _dm_owner(owner_id, f"⚠️ فشل تثبيت الرسالة: {html.escape(desc)}")
         return True
 
+    if kind == "created_year":
+        rm = getattr(message, "reply_to_message", None)
+        target = getattr(rm, "from_user", None) if rm else message.chat
+        target_id = getattr(target, "id", chat_id_)
+        name = getattr(target, "first_name", None) or "غير معروف"
+        year_est = _estimate_tg_creation_year(target_id)
+        caption = (
+            f"📅 <b>تاريخ إنشاء الحساب (تقريبي)</b>\n\n"
+            f"👤 الاسم: <b>{html.escape(name)}</b>\n"
+            f"🆔 الآيدي: <code>{target_id}</code>\n"
+            f"🗓 سنة الإنشاء التقريبية: <b>{year_est}</b>\n\n"
+            f"<i>ملاحظة: تليجرام لا يوفر تاريخ الإنشاء الدقيق للبوتات، والتقدير مبني على نطاق الآيدي.</i>"
+        )
+        await asyncio.gather(del_cmd(), _send_rows(cl, chat_id_, caption, None))
+        return True
+
     if kind in ("me", "id"):
         if kind == "me":
             target_id, name, uname = owner_id, sender.first_name, sender.username
@@ -10474,7 +11057,7 @@ async def _owner_command(cl, bm, message, cid, owner_id, slot, text):
         _restriction_set(cid, chat_id_, "ban")
         await asyncio.gather(del_cmd(), _send_rows(
             cl, chat_id_, "🚫 <b>تم حظرك.</b>",
-            [[{"text": "✅ فك الحظر", "cb": f"unr_ban_{chat_id_}", "style": "success"}]]))
+            [[{"text": "فك الحظر", "cb": f"unr_ban_{chat_id_}", "style": "success"}]]))
         return True
     if kind in ("unmute", "unban"):
         which = "mute" if kind == "unmute" else "ban"
@@ -10789,16 +11372,42 @@ async def _biz_process(message):
             return
 
         # ردود الكلمات المفتاحية
-        rows = _db_fetchall("SELECT keyword, reply_text, media_id, media_type FROM auto_replies "
+        rows = _db_fetchall("SELECT keyword, reply_text, media_id, media_type, btn_text, btn_url, btn_style FROM auto_replies "
                             "WHERE user_id=? AND acc_num=? AND is_active=1", (owner_id, slot))
-        for keyword, reply_text, media_id, media_type in rows:
+        for keyword, reply_text, media_id, media_type, btn_text, btn_url, btn_style in rows:
             if normalize_ar(keyword) == normalize_ar(text):   # الرسالة لازم تبقى الكلمة بس
+                buttons = [[{"text": btn_text, "url": btn_url, "style": btn_style or "primary"}]] if (btn_text and btn_url) else None
                 if media_type == "text" and reply_text:
                     try:
                         await bm.delete()
                     except Exception:
                         pass
-                    await cl.send_plain(message.chat.id, reply_text)
+                    if buttons:
+                        await deliver_reply(cl, message.chat.id, "رد تلقائي", reply_text, buttons)
+                    else:
+                        await cl.send_plain(message.chat.id, reply_text)
+                elif media_id:
+                    try:
+                        await bm.delete()
+                    except Exception:
+                        pass
+                    mk = build_inline_markup(buttons) if buttons else None
+                    sender_fn = {
+                        "photo": bot.send_photo,
+                        "video": bot.send_video,
+                        "voice": bot.send_voice,
+                        "document": bot.send_document,
+                    }.get(media_type)
+                    if sender_fn:
+                        try:
+                            m_sent = await asyncio.to_thread(
+                                lambda: sender_fn(message.chat.id, media_id, caption=reply_text or None,
+                                                  parse_mode="HTML" if reply_text else None,
+                                                  reply_markup=mk, business_connection_id=cid)
+                            )
+                            _biz_log_sent(cid, m_sent)
+                        except Exception as e_ar:
+                            print(f"⚠️ فشل إرسال رد وسائط: {e_ar}")
                 return
 
         # الكليشة العادية
@@ -10815,8 +11424,7 @@ async def _biz_process(message):
                 return
             await cl.send_clishe(message.chat.id, clishe, get_clishe_entities(owner_id, slot))
             user_cooldowns.setdefault(key, {})[message.chat.id] = now
-            user[f"acc{slot}"]["replies"] += 1
-            save_user(owner_id, user)
+            _db_execute(f"UPDATE users SET reply_count{slot} = COALESCE(reply_count{slot}, 0) + 1 WHERE user_id=?", (owner_id,))
     except Exception as e:
         print(f"❌ خطأ في رد Business: {e}")
 
