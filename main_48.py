@@ -171,30 +171,70 @@ try:
 except Exception:
     ZoneInfo = None
 
-# ========== إعدادات البوت ==========
-API_ID = int(os.environ.get("API_ID", "38875655"))
-API_HASH = os.environ.get("API_HASH", "a9da3533e82b84e93823d047b5bcabb7")
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "9238971312:AAEHaIrJvPLV3D5M9UKC9dpch4ftfMCaC7o")
-OWNER_ID = 5971999624
-SOURCE_CHANNEL_URL = "https://t.me/vrtx2_bot"
-DEVELOPER_URL = "tg://openmessage?user_id=5971999624"
-DEVELOPER_URL2 ="tg://openmessage?user_id=7225672213"
-BOT_USERNAME = "@VRX_AI"
+def _load_dotenv_file():
+    """تحميل ملف .env تلقائياً بدون الحاجة لمكتبة خارجية (وإن وجدت python-dotenv تُستخدم)"""
+    try:
+        from dotenv import load_dotenv as _ld
+        _ld()
+    except Exception:
+        pass
+    _base = os.path.dirname(os.path.abspath(__file__))
+    _cwd = os.getcwd()
+    candidates = []
+    for _d in (_base, _cwd):
+        for _fn in (".env", "Env.sh", "env.sh", ".env.sh"):
+            candidates.append(os.path.join(_d, _fn))
+    for env_file in candidates:
+        if not os.path.isfile(env_file):
+            continue
+        try:
+            with open(env_file, "r", encoding="utf-8") as ef:
+                for raw_line in ef:
+                    line = raw_line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    if line.startswith("export "):
+                        line = line[7:].strip()
+                    k, v = line.split("=", 1)
+                    k = k.strip()
+                    v = v.strip()
+                    if len(v) >= 2 and ((v[0] == v[-1] == '"') or (v[0] == v[-1] == "'")):
+                        v = v[1:-1]
+                    if k:
+                        os.environ.setdefault(k, v)
+        except Exception:
+            pass
+        break
+
+
+_load_dotenv_file()
+
+# ========== إعدادات البوت (تُقرأ من .env / متغيرات البيئة) ==========
+_API_ID_RAW = os.environ.get("API_ID", "").strip()
+API_ID = int(_API_ID_RAW) if _API_ID_RAW.isdigit() else 0
+API_HASH = os.environ.get("API_HASH", "").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+if not API_ID or not API_HASH or not BOT_TOKEN:
+    raise RuntimeError("❌ تأكد من وجود ملف .env أو Env.sh وتحديد API_ID و API_HASH و BOT_TOKEN بداخله.")
+
+_OWNER_RAW = os.environ.get("OWNER_ID", "").strip()
+OWNER_ID = int(_OWNER_RAW) if _OWNER_RAW.isdigit() else 0
+SOURCE_CHANNEL_URL = os.environ.get("SOURCE_CHANNEL_URL", "https://t.me/vrtx2_bot").strip()
+DEVELOPER_URL = os.environ.get("DEVELOPER_URL", f"tg://openmessage?user_id={OWNER_ID}" if OWNER_ID else "https://t.me/vrtx2_bot").strip()
+DEVELOPER_URL2 = os.environ.get("DEVELOPER_URL2", "").strip() or DEVELOPER_URL
+BOT_USERNAME = os.environ.get("BOT_USERNAME", "@Wosted_ai").strip()
 
 # ========== الذكاء الاصطناعي (Gemini) ==========
-# GEMINI_API_KEY_BOT  : للرد جوه البوت (بعد /start)
-# GEMINI_API_KEY_CHAT : للرد في الشاتات (رسالة بتنتهي بكلمة ai). لو فاضي بيستخدم مفتاح البوت.
-# (تقدر تحط المفاتيح في متغيرات البيئة بنفس الأسماء بدل ما تكتبها هنا)
-GEMINI_API_KEY_BOT = os.environ.get("GEMINI_API_KEY_BOT", "AQ.Ab8RN6LplhRHhk0cucUpITerrCAaB0hib4VAw5-EmS8W41EkcQ")
-GEMINI_API_KEY_CHAT = os.environ.get("GEMINI_API_KEY_CHAT", "AQ.Ab8RN6LplhRHhk0cucUpITerrCAaB0hib4VAw5-EmS8W41EkcQ")
+GEMINI_API_KEY_BOT = os.environ.get("GEMINI_API_KEY_BOT", "").strip()
+GEMINI_API_KEY_CHAT = os.environ.get("GEMINI_API_KEY_CHAT", "").strip() or GEMINI_API_KEY_BOT
 GEMINI_MODEL = "gemini-3.6-flash"   # مستقر وأحدث من 3.5 ومش مزحوم زي 3.8
 # لو الموديل الأساسي مزحوم (503) أو مش متاح، البوت بيجرب اللي بعده بالترتيب
 GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]
 GEMINI_TIMEOUT = 40         # ثواني لكل محاولة
 
 # ========== الدفع (بوابة sha7nawy - فودافون كاش) ==========
-PAYMENT_PUBLIC_KEY = os.environ.get("PAYMENT_PUBLIC_KEY", "K5vAIuRkQyYp8kMzrFRcw5yJVH8jZhGt1eRVT7fhrJgom4ZTfELuXLYkDGox2Xfx0zFMMQGS80YVzUsYxeF7Rv8vPHgWcWlJjuT3")
-PAYMENT_SECRET_KEY = os.environ.get("PAYMENT_SECRET_KEY", "Mc4tmIYLE1CzfkpcJV2qngrcKn2ADo1t9Pdtd7XxASeNzkXqrS8N0lLUfxx2BX1oJXWGVskzJfYu8LQCLKclfNwAvWtzRGFFL7D7")
+PAYMENT_PUBLIC_KEY = os.environ.get("PAYMENT_PUBLIC_KEY", "").strip()
+PAYMENT_SECRET_KEY = os.environ.get("PAYMENT_SECRET_KEY", "").strip()
 PAYMENT_CREATE_URL = "https://gate.sha7nawy.com/api/v2/payment/create"
 PAYMENT_CONFIRM_URL = "https://gate.sha7nawy.com/api/v2/payment/confirm"
 # طرق الدفع المتاحة (كود الوسيلة في البوابة): الاسم، بداية الرقم، وطريقة التأكيد من موبايل العميل
@@ -240,33 +280,33 @@ VIDEO_PLATFORMS = [
         "name": "Instagram",
         "links": ["https://instagram.com/", "https://www.instagram.com/", "https://instagr.am/"],
         "downloader": "download_instagram_video",
-        "emoji_id": None,
+        "emoji_id":"5773703129895804000",
     },
     {
         "name": "Twitter (X)",
         "links": ["https://twitter.com/", "https://www.twitter.com/", "https://mobile.twitter.com/", "https://x.com/"],
         "downloader": "download_twitter_video",
-        "emoji_id": None,
+        "emoji_id":"5776071791474646301",
     },
     {
         "name": "Pinterest",
         "links": ["https://pinterest.com/", "https://www.pinterest.com/", "https://pin.it/"],
         "downloader": "download_pinterest_video",
-        "emoji_id": None,
+        "emoji_id":"5776002865839480339",
     },
     {
         "name": "Facebook",
         "links": ["https://facebook.com/", "https://www.facebook.com/", "https://m.facebook.com/",
                   "https://web.facebook.com/", "https://fb.watch/", "https://fb.com/"],
         "downloader": "download_facebook_video",
-        "emoji_id": None,
+        "emoji_id":"5776309311756050156",
     },
     {
         "name": "Snapchat",
         "links": ["https://snapchat.com/", "https://www.snapchat.com/", "https://t.snapchat.com/",
                   "https://story.snapchat.com/"],
         "downloader": "download_snapchat_video",
-        "emoji_id": None,
+        "emoji_id":"5854878896553464305",
     },
 ]
 
@@ -286,7 +326,7 @@ try:
     _apihelper.SESSION_TIME_TO_LIVE = 300  # نفس الاتصال يتعاد استخدامه (أسرع من فتح اتصال جديد كل مرة)
 except Exception:
     pass
-DB_NAME = "bot_daatabase.db"
+DB_NAME = os.environ.get("BOT_DB_PATH", "VORTEXTHON.db")
 
 user_states = {}
 running_clients = {}
@@ -326,7 +366,7 @@ TELEGRAM_API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}"
 TIKWM_API_URL = "https://www.tikwm.com/api/"
 
 # مفتاح الـ API الخاص بـ TikWM
-TIKWM_API_KEY = os.environ.get("TIKWM_API_KEY", "d4e84ea52447a3c6fd7a5ca16274d9d0")
+TIKWM_API_KEY = os.environ.get("TIKWM_API_KEY", "").strip()
 
 TIKWM_HEADERS = {
     'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -341,7 +381,7 @@ TIKWM_HEADERS = {
 YOUTUBE_API_URL = "https://ytstream-download-youtube-videos.p.rapidapi.com/dl"
 YOUTUBE_HEADERS = {
     "x-rapidapi-host": "ytstream-download-youtube-videos.p.rapidapi.com",
-    "x-rapidapi-key": os.environ.get("RAPIDAPI_KEY", "ccbf5c7fb7mshe66aa640fe34327p188362jsn8c8ef10771d3")
+    "x-rapidapi-key": os.environ.get("RAPIDAPI_KEY", "").strip()
 }
 
 # API موحد (اختياري) لـ Facebook / Instagram / Twitter / Snapchat من RapidAPI:
@@ -519,8 +559,9 @@ async def download_tiktok_video(url, chat_id):
         raise Exception(f"فشل تحميل فيديو TikTok | TikWM: {(err1 or '')[:150]} | yt-dlp: {str(e2)[:150]}")
 
 
-# ترتيب محاولات تحميل يوتيوب: لو عميل جاب 403 نجرّب اللي بعده (يوتيوب بيحجب عملاء حسب الفترة)
-_YT_CLIENT_ATTEMPTS = [["android_vr"], ["tv"], ["ios"], ["web_safari"], ["mweb"], ["web_embedded"], None]
+# ترتيب محاولات تحميل يوتيوب: نجرب عملاء بدون كوكيز الأول (android_vr/ios بيتأثروا سلباً بالكوكيز)، ثم عملاء بالكوكيز، ثم الافتراضي
+_YT_NO_COOKIE_CLIENTS = [["android_vr"], ["ios"], ["tv_embedded"], ["mediaconnect"], ["web_safari"], ["mweb"]]
+_YT_COOKIE_CLIENTS = [["tv"], ["web_safari"], ["mweb"], ["web"], None]
 _ANSI_RE = re.compile(r"\x1b?\[[0-9;]*m")
 
 
@@ -553,10 +594,9 @@ class _YtSilentLogger:
 
 
 def _yt_format():
-    fmt = "b[ext=mp4][height<=1080]/b[height<=1080]/b"
     if _find_ffmpeg():
-        fmt += "/bv*[height<=1080]+ba/bv*+ba"
-    return fmt
+        return "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[ext=mp4][height<=1080]/b[height<=1080]/bv*+ba/b/best"
+    return "b[ext=mp4][height<=1080]/b[height<=1080]/b[ext=mp4]/b/best"
 
 
 def _yt_download_via_api(url):
@@ -582,56 +622,62 @@ def _yt_download_via_api(url):
             cands.append((h, f))
     if not cands:
         raise Exception(data.get("message") or data.get("error") or "الـ API مرجّعش صيغة فيديو قابلة للتحميل")
-    ok = [c for c in cands if 0 < c[0] <= 1080] or cands
-    h, f = max(ok, key=lambda x: x[0])
-    filename = f"youtube_{vid}_{uuid.uuid4().hex[:6]}.mp4"
-    with requests.get(f["url"], stream=True, timeout=60) as resp:
-        resp.raise_for_status()
-        with open(filename, "wb") as fh:
-            for chunk in resp.iter_content(chunk_size=1024 * 256):
-                if chunk:
-                    fh.write(chunk)
-    dur = None
-    try:
-        dur = int(int(f.get("approxDurationMs") or (int(data.get("lengthSeconds") or 0) * 1000)) / 1000) or None
-    except Exception:
-        dur = None
-    return filename, {"title": data.get("title"), "id": vid, "width": f.get("width"),
-                      "height": f.get("height") or h, "duration": dur}
+    ok = sorted([c for c in cands if 0 < c[0] <= 1080] or cands, key=lambda x: x[0], reverse=True)
+    last_api_err = None
+    for h, f in ok:
+        filename = f"youtube_{vid}_{uuid.uuid4().hex[:6]}.mp4"
+        try:
+            with requests.get(
+                f["url"],
+                stream=True,
+                timeout=60,
+                headers={"User-Agent": _BROWSER_UA, "Referer": "https://www.youtube.com/"},
+            ) as resp:
+                if resp.status_code == 403:
+                    raise Exception("403 Forbidden (رابط الـ API مقفول على IP سيرفر الـ API)")
+                resp.raise_for_status()
+                with open(filename, "wb") as fh:
+                    for chunk in resp.iter_content(chunk_size=1024 * 256):
+                        if chunk:
+                            fh.write(chunk)
+            dur = None
+            try:
+                dur = int(int(f.get("approxDurationMs") or (int(data.get("lengthSeconds") or 0) * 1000)) / 1000) or None
+            except Exception:
+                dur = None
+            return filename, {"title": data.get("title"), "id": vid, "width": f.get("width"),
+                              "height": f.get("height") or h, "duration": dur}
+        except Exception as e:
+            last_api_err = e
+            if os.path.exists(filename):
+                try:
+                    os.remove(filename)
+                except Exception:
+                    pass
+    raise Exception(re.sub(r"https?://\S+", "[URL]", str(last_api_err)))
 
 
 # ========== كوكيز يوتيوب (جوه الملف نفسه) ==========
 # بيتكتب في youtube_cookies.txt جنب الملف مع كل تشغيل، وyt-dlp بيستخدمه تلقائي.
 # لو الكوكيز خلصت صلاحيتها: بدّل المحتوى اللي تحت بكوكيز جديدة (صيغة Netscape).
-YOUTUBE_COOKIES_TEXT = """# Netscape HTTP Cookie File
-# http://curl.haxx.se/rfc/cookie_spec.html
-# This file was generated by Cookie-Editor
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1810860194\tVISITOR_PRIVACY_METADATA\tCgJFRxIEGgAgPg%3D%3D
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1829868192\t__Secure-3PSID\tg.a000FAk9ZRaKziUWE4z1D-0kMi8QWNENviy9pQ8SIjhyf79vz4M28Y2HIunlFSQ9b4pFJJt6KgACgYKAUoSARUSFQHGX2MiEhc-oC6F_XC9aQnsfSmuexoVAUF8yKrZ781MqqzgVQqUVPSpV88V0076
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1795309960\tGPS\t1
-.youtube.com\tTRUE\t/\tFALSE\t1826844196\tSIDCC\tAPD_SKH9pUHTwYFmWp-GLhc6wyuPoLY8RMZNrgiSRo19kIaUYV5Eb2uE3XvAty4rqLGhvJPk
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1795394609\tYSC\tmh15yqSsJrI
-.youtube.com\tTRUE\t/\tFALSE\t1829868192\tSID\tg.a000FAk9ZRaKziUWE4z1D-0kMi8QWNENviy9pQ8SIjhyf79vz4M29bjf_XBwuZl4ZQpvTevd1AACgYKAaESARUSFQHGX2Mi_NIrbY145dewhs-TuAoWMBoVAUF8yKr84YhOEY4tFXi-MpLcmXVs0076
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1826844192\t__Secure-1PSIDTS\tsidts-CjUBnJZzagFBdccWyymj23Fe3SsxFmk2WW4FUYXt8YOqD4UaeuFfy-qhracTSY79hKOTdX-CrhAA
-.youtube.com\tTRUE\t/\tTRUE\t1829868192\tSAPISID\tfhcz0AAKVIXQ9_jH/AiEFoVf1zEUSZxT5j
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1826844196\t__Secure-1PSIDCC\tAPD_SKGJ_up8zDJTYvQju3rd8wIeFAVuYVbjqgPqawI5TsKAYz29s7Mi5muL1yLFXJvrZq_y
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1829868192\tSSID\tA-u0YTxYtt7N3lh0p
-.youtube.com\tTRUE\t/\tTRUE\t1829868192\t__Secure-1PAPISID\tfhcz0AAKVIXQ9_jH/AiEFoVf1zEUSZxT5j
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1829868192\t__Secure-1PSID\tg.a000FAk9ZRaKziUWE4z1D-0kMi8QWNENviy9pQ8SIjhyf79vz4M2R6_SuQpea0vxiGbhlGL7CwACgYKAUASARUSFQHGX2Miw4aauAT96z04UhY1NWIlUBoVAUF8yKp9HJtXez5du0J-UunwpAeF0076
-.youtube.com\tTRUE\t/\tTRUE\t1829868192\t__Secure-3PAPISID\tfhcz0AAKVIXQ9_jH/AiEFoVf1zEUSZxT5j
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1826844196\t__Secure-3PSIDCC\tAPD_SKGE2Ne0R_dCscrTj8lPr8IsCj83geH7S7wyDZ_0u8a9Zec6RodDxEcvxhtM3Qzsy4cbsg
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1826844192\t__Secure-3PSIDTS\tsidts-CjUBnJZzagFBdccWyymj23Fe3SsxFmk2WW4FUYXt8YOqD4UaeuFfy-qhracTSY79hKOTdX-CrhAA
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1810860155\t__Secure-YNID\tCtsBCAUSjQEBDB6PDPMG2AQDe96DDMgCTxh8PbVRDhUVWaZNnHpudMfSBK0AdwZC0X-2hWiisnkPfUcVRTL_RakAgbtCWZ1Ro5eQlHVpoc2iE2d7TJEkf14GdmVWGzKlDqAAMjPTeuQzFy2mIRIydRpBjcZQRNKgHOy66Xw7H6Rq8rzn6L1XtcCW8vi186I0QY9iTiwoBTJFARxY9WqJ7CFHVpGDkuG5n1DtKICk_zphkQuG4OayuIcBh08Cx5Y1OG796oIrhYH5otZu1tNq0itJNqgsbfG-XmRppJ4C
-.youtube.com\tTRUE\t/\tFALSE\t1829868192\tAPISID\tjR9q8W0y97pFXm8o/A1d4vIWZQDfuv6RKb
-#HttpOnly_.youtube.com\tTRUE\t/\tFALSE\t1829868192\tHSID\tAPT3k7hEx14VcHi69
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1829868192\tLOGIN_INFO\tAFmmF2swRQIgaxyg6pid3eY3DLb9zpxUDVroYH94gTX6T1yN6Mg4iIMCIQDCeJ3sdz4y2fiGAMrquAxiD0SZB0I4wT1l_MFuLJJN-Q:QUQ3MjNmeEdHeU1FRlVfWFJDcEZkaHc0TWZ1YWVtRklJd0NiTDBkTWkzbDJtQW1Qak1VeHpfdmtJcEgwandWNVl4RnI2NW5iMFpySENId1IzRWs1Yld3X3hWbE5YXzJPNExRTENIOWE5cGExZGFPbS1rVmt3WEdJWGZ1MmVTaW9OTW1CNlBaeGw0YlhOVDJqeGRpTEc4WFoxQkFiRF9acDhB
-.youtube.com\tTRUE\t/\tTRUE\t1829868194\tPREF\tf6=40000000&tz=Africa.Cairo&f4=4000000
-#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1810860194\tVISITOR_INFO1_LIVE\toMRGdIuQc_E
-"""
+def _decode_env_cookies(b64_key, raw_key):
+    import base64 as _b64
+    b64_val = os.environ.get(b64_key, "").strip()
+    if b64_val:
+        try:
+            return _b64.b64decode(b64_val).decode("utf-8", errors="ignore")
+        except Exception:
+            pass
+    return os.environ.get(raw_key, "").replace("\\n", "\n").strip()
+
+
+YOUTUBE_COOKIES_TEXT = _decode_env_cookies("YOUTUBE_COOKIES_B64", "YOUTUBE_COOKIES_TEXT")
 
 
 def _yt_cookies_path():
-    """بيكتب الكوكيز المدمجة في ملف جنب السكريبت (لو فشل الكتابة بيجرب مجلد مؤقت) ويرجّع مساره"""
+    """بيكتب الكوكيز من .env في ملف جنب السكريبت (أو يرجّع None لو فاضية)"""
+    if not (YOUTUBE_COOKIES_TEXT or "").strip():
+        return None
     import tempfile
     for d in (os.path.dirname(os.path.abspath(__file__)), tempfile.gettempdir()):
         path = os.path.join(d, "youtube_cookies.txt")
@@ -678,9 +724,16 @@ async def download_youtube_video(url, chat_id=None):
     proxy = os.environ.get("YOUTUBE_PROXY", "").strip()
     last_err = None
     unavailable = False
-    for clients in _YT_CLIENT_ATTEMPTS:
+
+    attempts = [(c, False) for c in _YT_NO_COOKIE_CLIENTS]
+    if cookies and os.path.exists(cookies):
+        attempts.extend((c, True) for c in _YT_COOKIE_CLIENTS)
+    attempts.append((None, False))
+
+    for clients, use_cookies in attempts:
         opts = {
             'format': _yt_format(),
+            'format_sort': ['res:1080', 'ext:mp4:m4a'],
             'logger': _YtSilentLogger(),
             'quiet': True,
             'no_warnings': True,
@@ -700,8 +753,8 @@ async def download_youtube_video(url, chat_id=None):
             opts['proxy'] = proxy
         if clients:
             opts['extractor_args'] = {'youtube': {'player_client': clients}}
-        if cookies and os.path.exists(cookies):
-            opts['cookiefile'] = cookies  # كوكيز يوتيوب (اختياري) بتحل حجب 403/تأكيد إنك مش روبوت
+        if use_cookies and cookies and os.path.exists(cookies):
+            opts['cookiefile'] = cookies
         try:
             return await asyncio.to_thread(_yt_download_once, url, opts)
         except Exception as e:
@@ -712,6 +765,10 @@ async def download_youtube_video(url, chat_id=None):
                 break  # الفيديو نفسه مش متاح، مفيش فايدة من عميل تاني
     if not unavailable:
         try:
+            return await asyncio.to_thread(_social_via_rapidapi, url, "youtube")
+        except Exception:
+            pass
+        try:
             return await asyncio.to_thread(_yt_download_via_cobalt, url)
         except Exception:
             pass
@@ -719,13 +776,13 @@ async def download_youtube_video(url, chat_id=None):
             return await asyncio.to_thread(_yt_download_via_api, url)
         except Exception as e2:
             last_err = Exception(f"{_ANSI_RE.sub('', str(last_err)).strip()} | API: {e2}")
-    msg = _ANSI_RE.sub("", str(last_err)).strip()
+    msg = re.sub(r"https?://\S+", "[URL]", _ANSI_RE.sub("", str(last_err)).strip())
     raise Exception(f"فشل تحميل فيديو YouTube: {msg}")
 
 
 # ========== تنزيل انستجرام / تويتر (X) / بنتريست ==========
 # كوكيز انستجرام (اختياري): لو الروابط بتفشل بسبب تسجيل الدخول، حط كوكيز حسابك (صيغة Netscape) هنا
-INSTAGRAM_COOKIES_TEXT = ""
+INSTAGRAM_COOKIES_TEXT = _decode_env_cookies("INSTAGRAM_COOKIES_B64", "INSTAGRAM_COOKIES_TEXT")
 
 
 def _write_cookie_file(name, text):
@@ -1245,6 +1302,41 @@ def init_db():
         active INTEGER DEFAULT 1,
         created_at TEXT
     )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS ub_sched_msgs (
+        sid INTEGER, chat_id INTEGER, message_id INTEGER
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS ub_sched_exceptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER, chat_id INTEGER, name TEXT,
+        UNIQUE(owner_id, chat_id)
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS ub_skip_strikes (
+        owner_id INTEGER, chat_id INTEGER, strikes INTEGER DEFAULT 0,
+        PRIMARY KEY (owner_id, chat_id)
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS chat_media_blocks (
+        owner_id INTEGER, chat_id INTEGER, mkey TEXT, blocked INTEGER,
+        PRIMARY KEY (owner_id, chat_id, mkey)
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS merchants (
+        user_id INTEGER PRIMARY KEY,
+        username TEXT,
+        first_name TEXT,
+        registered_at TEXT
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS merchant_reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        merchant_id INTEGER,
+        merchant_username TEXT,
+        merchant_name TEXT,
+        client_id INTEGER,
+        client_username TEXT,
+        client_name TEXT,
+        stars INTEGER,
+        comment TEXT,
+        status TEXT DEFAULT 'pending',
+        created_at TEXT
+    )""")
     c.execute("PRAGMA table_info(auto_replies)")
     ar_cols = {r[1] for r in c.fetchall()}
     for col_name in ("btn_text", "btn_url", "btn_style"):
@@ -1706,8 +1798,9 @@ def main_menu(user_id=None, page=1):
                    B(text="احالة", callback_data="referral_menu", style=st))
         markup.row(B(text="اشتراك مدفوع", callback_data="paid_features", style=st),
                    B(text="الالعاب", callback_data="games_soon", style=st))
-        markup.row(B(text="قناة البوت", url=SOURCE_CHANNEL_URL, style=st),
-                   B(text="المطورين", callback_data="dev_section", style=st))
+        markup.row(B(text="تقييمات", callback_data="rev_menu", style=st, icon_custom_emoji_id="5253589999168810882"),
+                   B(text="قناة البوت", url=SOURCE_CHANNEL_URL, style=st))
+        markup.row(B(text="المطورين", callback_data="dev_section", style=st))
 
     # صف التنقل: التالي | رقم الصفحة | خلف
     counter = B(text=f"{page}/{MENU_PAGES}", callback_data=f"menu_page_info_{page}", style=st)
@@ -1800,6 +1893,9 @@ def admin_menu(user_id):
         types.InlineKeyboardButton(text="الغاء حظر مستخدم", callback_data="admin_unban_user", style="success", icon_custom_emoji_id='5906995262378741881')
     )
     markup.add(types.InlineKeyboardButton(text="اذاعة", callback_data="admin_broadcast", style="primary", icon_custom_emoji_id='5793991000623943465'))
+    _rev_pend = _db_fetchall("SELECT COUNT(*) FROM merchant_reviews WHERE status='pending'")
+    _rev_cnt = _rev_pend[0][0] if _rev_pend else 0
+    markup.add(types.InlineKeyboardButton(text=f"تقييمات التجار ({_rev_cnt})", callback_data="admin_reviews", style="primary", icon_custom_emoji_id='5253589999168810882'))
     markup.add(types.InlineKeyboardButton(text="📊 إحصائيات الإحالات", callback_data="admin_referral_stats", style="primary", icon_custom_emoji_id='5915556996215476302'))
     if user_id == OWNER_ID:
         markup.add(types.InlineKeyboardButton(text="👥 إدارة الأدمن", callback_data="admin_management", style="primary", icon_custom_emoji_id='5895247345708175293'))
@@ -2538,20 +2634,20 @@ def _run_admin_broadcast(admin_id, chat_id, b_payload, reply_markup=None):
     users = [r[0] for r in c.fetchall()]
     conn.close()
     count = 0
-    prefix = "من الادارة\n\n"
-    shift = len(prefix.encode("utf-16-le")) // 2
     raw_text = b_payload.get("text") or ""
-    ents = [dict(e, offset=e.get("offset", 0) + shift) for e in (b_payload.get("entities") or [])]
+    ents = [dict(e) for e in (b_payload.get("entities") or [])]
     b_kind = b_payload["kind"]
     for uid in users:
         try:
             if b_kind == "text":
                 method = "sendMessage"
-                payload = {"chat_id": uid, "text": prefix + raw_text}
+                payload = {"chat_id": uid, "text": raw_text}
                 ents_key = "entities"
             else:
                 method = _PAYLOAD_METHODS[b_kind]
-                payload = {"chat_id": uid, b_kind: b_payload["file_id"], "caption": prefix + raw_text}
+                payload = {"chat_id": uid, b_kind: b_payload["file_id"]}
+                if raw_text:
+                    payload["caption"] = raw_text
                 ents_key = "caption_entities"
             if ents:
                 payload[ents_key] = ents
@@ -3075,7 +3171,7 @@ def media_section_view(user_id):
         markup.add(types.InlineKeyboardButton(text="ايقاف", callback_data="media_toggle", style="danger"))
     else:
         markup.add(types.InlineKeyboardButton(text="تشغيل", callback_data="media_toggle", style="success"))
-    markup.add(types.InlineKeyboardButton(text="ادارة في العام و الخاص فقط: " + ("عام 🌐" if mode == "public" else "الدردشة فقط 💬"),
+    markup.add(types.InlineKeyboardButton(text="التنزيل : " + ("عام " if mode == "public" else "الدردشة فقط"),
                                           callback_data="media_mode_toggle", style="primary"))
     markup.add(types.InlineKeyboardButton(text="النوع: " + MEDIA_TYPE_LABELS[mtype],
                                           callback_data="media_type_cycle", style="primary"))
@@ -3169,9 +3265,33 @@ def classify_message_types(message):
     return found
 
 
-def media_block_check(owner_id, sender_id, message):
+def get_chat_media_block(owner_id, chat_id):
+    base = dict(get_media_block(owner_id))
+    for mkey, val in _db_fetchall("SELECT mkey, blocked FROM chat_media_blocks WHERE owner_id=? AND chat_id=?", (owner_id, chat_id)):
+        base[mkey] = bool(val)
+    return base
+
+
+def chat_mb_rows(owner_id, chat_id):
+    blk = get_chat_media_block(owner_id, chat_id)
+    rows, pair = [], []
+    for key, label, _ in MB_TYPES:
+        on = bool(blk.get(key, False))
+        pair.append({"text": f"{label}: {'منع' if on else 'سماح'}",
+                     "cb": f"mb_chat_{owner_id}_{chat_id}_{key}",
+                     "style": ("danger" if on else "success")})
+        if len(pair) == 2:
+            rows.append(pair)
+            pair = []
+    if pair:
+        rows.append(pair)
+    return rows
+
+
+def media_block_check(owner_id, sender_id, message, chat_id=None):
     """بيرجّع نوع المحتوى الممنوع (لو فيه) وإلا None"""
-    blocked = {k for k, v in get_media_block(owner_id).items() if v}
+    blk = get_chat_media_block(owner_id, chat_id if chat_id is not None else sender_id)
+    blocked = {k for k, v in blk.items() if v}
     if not blocked:
         return None
     hit = next((t for t in classify_message_types(message) if t in blocked), None)
@@ -3409,14 +3529,14 @@ async def handle_download(chat_id, url):
     filename = None
     info = None
     try:
-        loading_msg = bot.send_message(chat_id, "يتم جلب الفيديو من السيرفرات   <tg-emoji emoji-id='5443127283898405358'>👋</tg-emoji>")
+        loading_msg = bot.send_message(chat_id, "<blockquote><b>جار سحب الفديو من الروابط <tg-emoji emoji-id='5879883461711367869'>👋</tg-emoji></b></blockquote>")
 
         low = url.lower()
 
         plat = match_video_platform(url)
         if plat:
             filename, info = await globals()[plat["downloader"]](url, chat_id)
-            caption = f"<tg-emoji emoji-id='5965388976310205126'>👋</tg-emoji> تم تنزيل الفديو من  {_plat_label(plat)}"
+            caption = f"<b>تم تنزيل الفديو من  {_plat_label(plat)}</b>"
         else:
             bot.delete_message(chat_id, loading_msg.message_id)
             names = "\n".join(f"• {p['name']}" for p in VIDEO_PLATFORMS)
@@ -3460,7 +3580,7 @@ async def handle_download(chat_id, url):
                 pass
 
     except Exception as e:
-        print(f"❌ خطأ في التحميل: {e}")
+        print(f" خطأ في التحميل: {e}")
         bot.send_message(chat_id, f"فشل التحميل: {str(e)}")
         if filename and os.path.exists(filename):
             try:
@@ -3830,10 +3950,44 @@ def _ub_report_markup(show_delete=True):
     return markup
 
 
-def _run_user_broadcast(owner_id, cid, payload, chat_ids):
-    sent = skipped = failed = 0
+def _friendly_ub_reason(desc):
+    d = (desc or "").lower()
+    if "peer_id_invalid" in d or "chat not found" in d or "user not found" in d:
+        return "المحادثة ممسوحة أو الحساب غير متاح"
+    if "business_peer_usage_missing" in d:
+        return "تليجرام رفض الإرسال (لازم العميل يبعت رسالة بعد الربط)"
+    if "blocked" in d or "block" in d:
+        return "الشخص ده عاملك بلوك"
+    if "deactivated" in d or "deleted" in d or "user is deleted" in d:
+        return "الحساب محذوف أو معطّل"
+    if "paid" in d or "star" in d:
+        return "حاطط رسوم نجوم على الرسائل"
+    if "premium" in d:
+        return "محتاج حساب بريميوم للرسالة"
+    if "privacy" in d or "forbidden" in d or "initiate" in d or "rights" in d:
+        return "إعدادات الخصوصية عنده تمنع الإرسال"
+    return "تليجرام رفض الإرسال"
+
+
+def _record_ub_skip_strike(owner_id, cid, chat_id):
+    _db_execute(
+        "INSERT INTO ub_skip_strikes (owner_id, chat_id, strikes) VALUES (?, ?, 1) "
+        "ON CONFLICT(owner_id, chat_id) DO UPDATE SET strikes = strikes + 1",
+        (owner_id, chat_id)
+    )
+    row = _db_fetchall("SELECT strikes FROM ub_skip_strikes WHERE owner_id=? AND chat_id=?", (owner_id, chat_id))
+    if row and row[0][0] >= 3:
+        _db_execute("DELETE FROM biz_chats WHERE owner_id=? AND chat_id=?", (owner_id, chat_id))
+        if cid:
+            _db_execute("DELETE FROM chat_log WHERE connection_id=? AND chat_id=?", (cid, chat_id))
+        _db_execute("DELETE FROM ub_skip_strikes WHERE owner_id=? AND chat_id=?", (owner_id, chat_id))
+        return True
+    return False
+
+
+def _run_user_broadcast(owner_id, cid, payload, chat_ids, sched_id=None):
+    sent = skipped = failed = removed_auto = 0
     reasons = {}
-    # بنحتفظ بآخر شير بس (الرسايل الاتبعتت في الشير اللي قبله مابتتمسحش، بس مابقاش ينفع نحذفها من البوت)
     _db_execute("DELETE FROM ub_msgs WHERE bid IN (SELECT id FROM ub_broadcasts WHERE owner_id=?)", (owner_id,))
     _db_execute("INSERT INTO ub_broadcasts (owner_id, preview, created_at, status) VALUES (?, ?, ?, 'running')",
                 (owner_id, payload_preview(payload), datetime.now().strftime("%Y-%m-%d %H:%M")))
@@ -3841,27 +3995,36 @@ def _run_user_broadcast(owner_id, cid, payload, chat_ids):
     try:
         for chat_id in chat_ids:
             try:
-                # حد حاطط رسوم نجوم على الرسايل بيتخطى
                 info = _tg_api("getChat", {"chat_id": chat_id})
                 if info.get("ok") and (info.get("result") or {}).get("paid_message_star_count"):
                     skipped += 1
+                    lbl = "حاطط رسوم نجوم على الرسائل"
+                    reasons[lbl] = reasons.get(lbl, 0) + 1
+                    if _record_ub_skip_strike(owner_id, cid, chat_id):
+                        removed_auto += 1
                     continue
                 r = biz_send_payload(cid, chat_id, payload)
                 if r.get("ok"):
                     sent += 1
+                    mid_sent = r["result"]["message_id"]
+                    _db_execute("DELETE FROM ub_skip_strikes WHERE owner_id=? AND chat_id=?", (owner_id, chat_id))
                     _db_execute("INSERT INTO ub_msgs (bid, chat_id, message_id) VALUES (?, ?, ?)",
-                                (bid, chat_id, r["result"]["message_id"]))
+                                (bid, chat_id, mid_sent))
+                    if sched_id is not None:
+                        _db_execute("INSERT INTO ub_sched_msgs (sid, chat_id, message_id) VALUES (?, ?, ?)",
+                                    (sched_id, chat_id, mid_sent))
                 else:
                     d = (r.get("description") or "").lower()
                     code = r.get("error_code")
-                    # أي رفض من تليجرام للشخص ده (بلوك/محذوف/نجوم/بريميوم/خصوصية...) = تخطي.
-                    # الفشل بس لو زحمة/سيرفر/مشكلة اتصال.
                     if code in (429, 500, 502, 503, 504) or not d or "too many" in d or "timeout" in d:
                         failed += 1
                         print(f"⚠️ فشل ارسال الشير لـ {chat_id}: {r.get('description')}")
                     else:
                         skipped += 1
-                        reasons[(r.get("description") or "")[:70]] = reasons.get((r.get("description") or "")[:70], 0) + 1
+                        lbl = _friendly_ub_reason(r.get("description"))
+                        reasons[lbl] = reasons.get(lbl, 0) + 1
+                        if _record_ub_skip_strike(owner_id, cid, chat_id):
+                            removed_auto += 1
             except Exception as e:
                 failed += 1
                 print(f"⚠️ خطأ في الشير لـ {chat_id}: {e}")
@@ -3875,9 +4038,11 @@ def _run_user_broadcast(owner_id, cid, payload, chat_ids):
                 f"<blockquote><b>• اتبعت لـ </b>{sent} <b>شخص</b> <tg-emoji emoji-id='6005570495603282482'>👋</tg-emoji></blockquote>\n"
                 f"<blockquote><b>• اتخطى </b>{skipped} <b>(بلوك / محذوف / نجوم / بريميوم)</b> <tg-emoji emoji-id='5985616167740379273'>👋</tg-emoji></blockquote>\n"
                 f"<blockquote><b>• فشل </b>{failed} <tg-emoji emoji-id='5879895758202735862'>👋</tg-emoji></blockquote>")
+        if removed_auto:
+            text += f"\n<blockquote><b>• تم حذف {removed_auto} عميل تلقائياً لتكرار التخطي 3 مرات</b></blockquote>"
         if reasons:
             text += "\n\n<b>أسباب التخطي:</b>\n<blockquote>" + "\n".join(
-                f"• <code>{html.escape(k)}</code> × {v}"
+                f"• {html.escape(k)} × {v}"
                 for k, v in sorted(reasons.items(), key=lambda kv: -kv[1])[:5]) + "</blockquote>"
         bot.send_message(owner_id, text, parse_mode="HTML", reply_markup=_ub_report_markup(sent > 0))
     except Exception:
@@ -3919,6 +4084,207 @@ def _run_ub_delete(owner_id, cid, bid):
         pass
 
 
+# ---------------- نظام تقييمات التجار ----------------
+_review_sessions = {}
+_pending_chat_reviews = {}
+
+
+def _fmt_avg(val):
+    if val == int(val):
+        return str(int(val))
+    return f"{val:.2f}".rstrip("0").rstrip(".")
+
+
+def verify_merchant_row(row):
+    """يتحقق إن يوزر التاجر ماتغيرش على تليجرام؛ لو اتغير يمسحه تلقائياً من تجار البوت"""
+    if not row:
+        return None
+    uid, uname, fname, reg_at = row
+    try:
+        ch = bot.get_chat(uid)
+        live_uname = (getattr(ch, "username", None) or "").strip()
+        live_fname = (getattr(ch, "first_name", None) or fname or "").strip()
+        if not live_uname or live_uname.lower() != (uname or "").strip().lower():
+            _db_execute("DELETE FROM merchants WHERE user_id=?", (uid,))
+            return None
+        if live_fname and live_fname != fname:
+            _db_execute("UPDATE merchants SET first_name=? WHERE user_id=?", (live_fname, uid))
+            fname = live_fname
+    except Exception:
+        pass
+    return (uid, uname, fname, reg_at)
+
+
+def get_merchant_by_id(user_id):
+    rows = _db_fetchall("SELECT user_id, username, first_name, registered_at FROM merchants WHERE user_id=?", (user_id,))
+    return verify_merchant_row(rows[0]) if rows else None
+
+
+def get_merchant_by_username(username):
+    clean = (username or "").strip().lstrip("@")
+    if not clean:
+        return None
+    rows = _db_fetchall(
+        "SELECT user_id, username, first_name, registered_at FROM merchants WHERE LOWER(username)=LOWER(?)",
+        (clean,)
+    )
+    return verify_merchant_row(rows[0]) if rows else None
+
+
+def calc_merchant_stats(merchant_id):
+    rows = _db_fetchall("SELECT stars FROM merchant_reviews WHERE merchant_id=? AND status='approved'", (merchant_id,))
+    total = len(rows)
+    counts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+    total_stars = 0
+    for (s,) in rows:
+        s_int = max(1, min(5, int(s)))
+        counts[s_int] += 1
+        total_stars += s_int
+    avg = (total_stars / total) if total > 0 else 0.0
+    pend_rows = _db_fetchall("SELECT COUNT(*) FROM merchant_reviews WHERE merchant_id=? AND status='pending'", (merchant_id,))
+    pending_n = pend_rows[0][0] if pend_rows else 0
+    return {"total": total, "total_stars": total_stars, "avg": avg, "counts": counts, "pending": pending_n}
+
+
+def rev_menu_view(user_id):
+    m = get_merchant_by_id(user_id)
+    body = (
+        ui_quote(
+            "<b>نظام التقييمات الموثوق للتجار والعملاء</b>\n"
+            "• لو إنت تاجر: سجل حسابك باليوزر بتاعك، ولما تخلص تعامل مع أي عميل اكتب <code>تقييم</code> في الشات عشان يقيّمك بالنجوم ورأيه.\n"
+            "• لو إنت عميل: ابحث بيوزر أي تاجر وشوف تقييمه وأبرز وأسوء تعاملاته قبل ما تتعامل معاه."
+        )
+    )
+    text = ui_card("تقييمات التجار", body, icon=E_TOP, tip="اختار من الأزرار تحت")
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    if m:
+        markup.add(make_button("إحصائياتي", callback_data="rev_my_stats", style="success", icon_custom_emoji_id="5965138472342656397"))
+    else:
+        markup.add(make_button("تسجيلي كتاجر", callback_data="rev_register", style="success", icon_custom_emoji_id="5965388976310205126"))
+    markup.add(make_button("بحث عن تاجر", callback_data="rev_search", style="primary", icon_custom_emoji_id="5965180408403334732"))
+    markup.add(make_button("رجوع", callback_data="main_menu", style="danger", icon_custom_emoji_id="5877536313623711363"))
+    return text, markup
+
+
+def rev_merchant_card_view(m_row, is_owner=False):
+    uid, uname, fname, reg_at = m_row
+    st = calc_merchant_stats(uid)
+    avg_str = _fmt_avg(st["avg"])
+    stars_line = f"{avg_str} / 5 نجوم" if st["total"] else "لا يوجد تقييمات بعد"
+    body = (
+        ui_kv("التاجر", f"{html.escape(fname or uname)} (<code>@{html.escape(uname)}</code>)") + "\n"
+        + ui_kv("تقييمه", f"{stars_line} {E_TOP}") + "\n"
+        + ui_kv("عدد التقييمات", str(st["total"]))
+    )
+    if is_owner:
+        c = st["counts"]
+        body += (
+            "\n" + ui_kv("تقييمات بانتظار المراجعة", str(st["pending"]))
+            + "\n\n" + ui_quote(
+                f"<b>توزيع النجوم:</b>\n"
+                f"• 5 نجوم: <b>{c[5]}</b>  |  4 نجوم: <b>{c[4]}</b>\n"
+                f"• 3 نجوم: <b>{c[3]}</b>  |  نجمتين: <b>{c[2]}</b>  |  نجمة: <b>{c[1]}</b>"
+            )
+        )
+    title = "إحصائياتي كتاجر" if is_owner else "ملف التاجر"
+    text = ui_card(title, body, icon=E_TOP)
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    markup.row(
+        make_button("أبرز التقييمات", callback_data=f"rev_best_{uid}_{1 if is_owner else 0}", style="success", icon_custom_emoji_id="5965388976310205126"),
+        make_button("أسوء التقييمات", callback_data=f"rev_worst_{uid}_{1 if is_owner else 0}", style="danger", icon_custom_emoji_id="5965333712965998527"),
+    )
+    if is_owner:
+        markup.add(make_button("إلغاء تسجيلي كتاجر", callback_data="rev_unregister", style="danger"))
+    markup.add(make_button("رجوع", callback_data="rev_menu", style="danger", icon_custom_emoji_id="5877536313623711363"))
+    return text, markup
+
+
+def rev_list_view(merchant_id, kind, is_owner=0):
+    m = get_merchant_by_id(merchant_id)
+    if not m:
+        return ui_card("ملف التاجر", ui_quote("الشخص ده مش تاجر عندنا.")), back_button("rev_menu")
+    uid, uname, fname, _ = m
+    if kind == "best":
+        rows = _db_fetchall(
+            "SELECT client_name, stars, comment, created_at FROM merchant_reviews "
+            "WHERE merchant_id=? AND status='approved' AND stars=5 ORDER BY id DESC LIMIT 5",
+            (uid,)
+        )
+        if not rows:
+            rows = _db_fetchall(
+                "SELECT client_name, stars, comment, created_at FROM merchant_reviews "
+                "WHERE merchant_id=? AND status='approved' ORDER BY stars DESC, id DESC LIMIT 5",
+                (uid,)
+            )
+        title = f"أبرز تقييمات {html.escape(fname or uname)}"
+        if not rows:
+            body = ui_quote("لا توجد تقييمات معتمدة لهذا التاجر حتى الآن.")
+        else:
+            blocks = []
+            for cname, st_n, cmt, dt_s in rows:
+                blocks.append(ui_quote(
+                    f"<b>{html.escape(cname or 'عميل')}</b> — {'⭐' * int(st_n)} ({st_n}/5)\n"
+                    f"<i>«{html.escape(cmt or '')}»</i>"
+                ))
+            body = "\n".join(blocks)
+    else:
+        cnt_row = _db_fetchall(
+            "SELECT COUNT(*) FROM merchant_reviews WHERE merchant_id=? AND status='approved' AND stars=1",
+            (uid,)
+        )
+        one_cnt = cnt_row[0][0] if cnt_row else 0
+        rows = _db_fetchall(
+            "SELECT client_name, stars, comment, created_at FROM merchant_reviews "
+            "WHERE merchant_id=? AND status='approved' AND stars=1 ORDER BY id DESC LIMIT 5",
+            (uid,)
+        )
+        title = f"أسوء تقييمات {html.escape(fname or uname)}"
+        if one_cnt == 0:
+            body = ui_quote(f"<b>التاجر ده تعاملاته نظيفة</b> {E_OK}\nلا يوجد أي تقييم بنجمة واحدة في سجله.")
+        else:
+            blocks = [ui_kv("عدد تعاملات النجمة الواحدة", str(one_cnt))]
+            for cname, st_n, cmt, dt_s in rows:
+                blocks.append(ui_quote(
+                    f"<b>{html.escape(cname or 'عميل')}</b> — ⭐ (1/5)\n"
+                    f"<i>«{html.escape(cmt or '')}»</i>"
+                ))
+            body = "\n".join(blocks)
+
+    text = ui_card(title, body, icon=E_TOP)
+    back_cb = "rev_my_stats" if int(is_owner) else f"rev_card_{uid}"
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(make_button("رجوع", callback_data=back_cb, style="danger", icon_custom_emoji_id="5877536313623711363"))
+    return text, markup
+
+
+def admin_reviews_view():
+    rows = _db_fetchall(
+        "SELECT id, merchant_id, merchant_username, merchant_name, client_id, client_username, client_name, stars, comment, created_at "
+        "FROM merchant_reviews WHERE status='pending' ORDER BY id ASC"
+    )
+    cnt = len(rows)
+    if cnt == 0:
+        text = ui_card(f"تقييمات العملاء حالياً ({cnt})", ui_quote("لا توجد تقييمات بانتظار المراجعة حالياً."), icon=E_TOP)
+        return text, admin_back_button()
+    rid, mid, muname, mname, clid, cuname, clname, stars, comment, created_at = rows[0]
+    m_u = f"@{muname}" if muname else "لا يوجد"
+    c_u = f"@{cuname}" if cuname else "لا يوجد"
+    body = (
+        ui_kv("التاجر", f"{html.escape(mname or 'تاجر')} (<code>{html.escape(m_u)}</code>)") + "\n"
+        + ui_kv("العميل", f"{html.escape(clname or 'عميل')} (<code>{html.escape(c_u)}</code>)") + "\n"
+        + ui_kv("التقييم", f"{'⭐' * int(stars)} ({stars} نجوم)") + "\n\n"
+        + ui_quote(f"<b>كلامه في التعامل:</b>\n{html.escape(comment or '')}")
+    )
+    text = ui_card(f"تقييمات العملاء حالياً ({cnt})", body, icon=E_TOP)
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    markup.row(
+        make_button("موافقة", callback_data=f"adm_rev_ok_{rid}", style="success", icon_custom_emoji_id="5965388976310205126"),
+        make_button("رفض", callback_data=f"adm_rev_no_{rid}", style="danger", icon_custom_emoji_id="5965333712965998527"),
+    )
+    markup.add(make_button("رجوع", callback_data="admin_menu", style="danger", icon_custom_emoji_id="5877536313623711363"))
+    return text, markup
+
+
 def ub_client_name(owner_id, chat_id):
     """يجيب first_name العميل من الداتابيز أو تليجرام بدون يوزر أو آيدي إلا لو مفيش اسم"""
     row = _db_fetchall("SELECT name FROM biz_chats WHERE owner_id=? AND chat_id=?", (owner_id, chat_id))
@@ -3945,36 +4311,114 @@ def ub_schedules_list(owner_id):
     )
 
 
+def ub_sched_exceptions(owner_id):
+    return _db_fetchall("SELECT id, chat_id, name FROM ub_sched_exceptions WHERE owner_id=? ORDER BY id", (owner_id,))
+
+
+def ub_sched_exceptions_view(user_id):
+    rows = ub_sched_exceptions(user_id)
+    text = (
+        "<blockquote>• استثناءات الإذاعة المجدولة</blockquote>\n\n"
+        f"<blockquote><b>• عدد المستثنين: </b>{len(rows)}</blockquote>\n\n"
+        "<b>الأشخاص اللي هنا مش هيوصلهم الشير المجدول خالص (بس الشير العادي يقدر يوصلهم عادي).</b>\n"
+        "<i>اضغط على أي اسم عشان تشيله من الاستثناء، أو اختار من قائمة عملائك.</i>"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    pair = []
+    for rid, cid_int, name in rows:
+        pair.append(make_button((name or str(cid_int))[:30], callback_data=f"ub_sched_exc_del_{rid}", style="danger"))
+        if len(pair) == 2:
+            markup.row(*pair)
+            pair = []
+    if pair:
+        markup.row(*pair)
+    markup.row(
+        make_button("اختيار من العملاء", callback_data="ub_sched_exc_pick_1", style="primary"),
+        make_button("إضافة بالآيدي/فورورد", callback_data="ub_sched_exc_add", style="success"),
+    )
+    markup.add(make_button("رجوع", callback_data="ub_sched_menu", style="danger"))
+    return text, markup
+
+
+def ub_sched_exc_pick_view(user_id, page=1):
+    recips = ub_recipients(user_id)
+    exc_ids = {r[1] for r in ub_sched_exceptions(user_id)}
+    clients = [(c, ub_client_name(user_id, c)) for c in recips]
+    per_page = 10
+    total_pages = max(1, (len(clients) + per_page - 1) // per_page)
+    page = max(1, min(page, total_pages))
+    start = (page - 1) * per_page
+    chunk = clients[start:start + per_page]
+
+    text = (
+        f"<blockquote>• استثناء عملاء من المجدولة (صفحة {page} من {total_pages})</blockquote>\n\n"
+        "<b>اضغط على اسم أي عميل عشان تضيفه أو تشيله من استثناءات الإذاعة المجدولة:</b>"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    pair = []
+    for cid_int, cname in chunk:
+        is_exc = cid_int in exc_ids
+        lbl = f"✓ {cname}" if is_exc else cname
+        pair.append(make_button(lbl[:32], callback_data=f"ub_sched_exc_tog_{page}_{cid_int}", style=("danger" if is_exc else "primary")))
+        if len(pair) == 2:
+            markup.row(*pair)
+            pair = []
+    if pair:
+        markup.row(*pair)
+
+    if total_pages > 1:
+        if page == 1:
+            markup.row(make_button("التالي", callback_data=f"ub_sched_exc_pick_{page + 1}", style="primary"))
+        elif page == total_pages:
+            markup.row(make_button("خلف", callback_data=f"ub_sched_exc_pick_{page - 1}", style="primary"))
+        else:
+            markup.row(
+                make_button("خلف", callback_data=f"ub_sched_exc_pick_{page - 1}", style="primary"),
+                make_button("التالي", callback_data=f"ub_sched_exc_pick_{page + 1}", style="primary"),
+            )
+    markup.add(make_button("رجوع", callback_data="ub_sched_exc", style="danger"))
+    return text, markup
+
+
 def ub_schedules_view(user_id):
     rows = ub_schedules_list(user_id)
+    exc_n = len(ub_sched_exceptions(user_id))
     text = (
         "<blockquote>• الإذاعة المجدولة</blockquote>\n\n"
-        "<b>هنا تقدر تكتب رسالة وتحدد تتبعت تلقائياً كل كام ساعة (من ساعة لحد 24 ساعة).</b>\n"
+        "<b>هنا تقدر تكتب رسالة وتحدد تتبعت تلقائياً كل كام ساعة (من ساعة لحد 24 ساعة) والوقت بيظهر بنظام 12 ساعة (ص/م).</b>\n"
         "<i>معمولة مخصوص عشان تقدر تكتب ذكر زي: «صلي علي النبي ❤» عشان كلنا ناخد ثواب، أو أي رسالة تذكير لعملائك تلقائياً.</i>\n\n"
+        "<blockquote><b>• المميزات التلقائية في المجدولة:</b>\n"
+        f"<blockquote><b>• استثناءات المجدولة الحالية: </b>{exc_n}</blockquote>\n\n"
     )
     markup = types.InlineKeyboardMarkup(row_width=2)
     if not rows:
         text += "<blockquote>مفيش إذاعة مجدولة حالياً</blockquote>"
     else:
-        for sid, pjson, hrs, nxt, active, created in rows:
+        for idx, (sid, pjson, hrs, nxt, active, created) in enumerate(rows, 1):
             try:
                 p = json.loads(pjson)
                 prev = payload_preview(p)[:60]
             except Exception:
                 prev = "رسالة"
             st_lbl = "مفعل" if active else "معطل"
-            nxt_str = datetime.fromtimestamp(nxt).strftime("%Y-%m-%d %H:%M") if nxt else "-"
+            if nxt:
+                dt_n = datetime.fromtimestamp(nxt)
+                ampm = "ص" if dt_n.hour < 12 else "م"
+                nxt_str = dt_n.strftime("%Y-%m-%d %I:%M ") + ampm
+            else:
+                nxt_str = "-"
             text += (
-                f"<blockquote><b>• رقم #{sid}</b> ({st_lbl}) — كل <b>{hrs}</b> ساعة\n"
+                f"<blockquote><b>• رقم #{idx}</b> ({st_lbl}) — كل <b>{hrs}</b> ساعة\n"
                 f"<b>• الإرسال الجاي:</b> {nxt_str}\n"
                 f"• {html.escape(prev)}</blockquote>\n"
             )
-            tog_lbl = f"تعطيل #{sid}" if active else f"تفعيل #{sid}"
+            tog_lbl = f"تعطيل #{idx}" if active else f"تفعيل #{idx}"
             markup.row(
                 make_button(tog_lbl, callback_data=f"ub_sched_toggle_{sid}", style="primary"),
-                make_button(f"حذف #{sid}", callback_data=f"ub_sched_del_{sid}", style="danger"),
+                make_button(f"حذف #{idx}", callback_data=f"ub_sched_del_{sid}", style="danger"),
             )
     markup.add(make_button("إضافة إذاعة مجدولة", callback_data="ub_sched_add", style="success"))
+    markup.add(make_button(f"استثناءات المجدولة ({exc_n})", callback_data="ub_sched_exc", style="primary"))
     markup.add(make_button("رجوع", callback_data="ub_menu", style="danger"))
     return text, markup
 
@@ -4026,6 +4470,17 @@ def ub_targeted_view(user_id, page=1):
     return text, markup
 
 
+def _delete_old_sched_msgs(sid, cid):
+    old_ids = [r[0] for r in _db_fetchall("SELECT message_id FROM ub_sched_msgs WHERE sid=?", (sid,))]
+    for mid in old_ids:
+        try:
+            _tg_api("deleteBusinessMessages", {"business_connection_id": cid, "message_ids": [mid]})
+        except Exception:
+            pass
+        time.sleep(0.1)
+    _db_execute("DELETE FROM ub_sched_msgs WHERE sid=?", (sid,))
+
+
 def _ub_sched_worker():
     while True:
         try:
@@ -4044,10 +4499,12 @@ def _ub_sched_worker():
                     payload = json.loads(pjson)
                 except Exception:
                     continue
-                recips = ub_recipients(owner_id)
+                _delete_old_sched_msgs(sid, cid)
+                sched_exc = {r[1] for r in ub_sched_exceptions(owner_id)}
+                recips = [i for i in ub_recipients(owner_id) if i not in sched_exc]
                 if recips:
                     _ub_running.add(owner_id)
-                    threading.Thread(target=_run_user_broadcast, args=(owner_id, cid, payload, recips), daemon=True).start()
+                    threading.Thread(target=_run_user_broadcast, args=(owner_id, cid, payload, recips, sid), daemon=True).start()
         except Exception as e:
             print(f"⚠️ خطأ في الإذاعة المجدولة: {e}")
         time.sleep(30)
@@ -4258,9 +4715,12 @@ BOT_CATALOG = f"""
 - اضافة حساب: بيشرحلك خطوات الربط بـ Telegram Business. حساب واحد بس.
 - حذف حساب: بيفك ربط حسابك.
 - كلمات ممنوعة: بتضيف كلمات، ولو حد بعتلك رسالة فيها الكلمة دي البوت يمسحها (محتاج صلاحية حذف الرسايل). مثال: تضيف كلمة "سبام" وأي رسالة فيها "سبام" بتتمسح. بتقدر تضيف وتعدّل وتحذف.
-- رد الاوفلاين: كليشة (رسالة جاهزة) بتتبعت تلقائي لأي حد يكلمك وانت مش بترد. بتحط الكليشة بأي تنسيق (عريض، مائل، اقتباس، رابط، ايموجي مميز) وبتتبعت زي ما هي بالظبط. فيه زرار تغيير الكليشة، وتغيير زمن الرد، وتشغيل/ايقاف. زمن الرد = المدة اللي لازم تعدّي قبل ما البوت يرد على نفس الشخص تاني. مثال: لو ضبطت 5 دقايق والشخص بعت 3 رسايل ورا بعض بيجيله رد واحد بس. زمن الرد من 0 لـ 5 دقايق للـ VIP، وللمجاني ثابت 3 دقايق. البوت مابيردش لو انت بتكتب في الشات دلوقتي.
-- رد عادي: ردود على كلمات. بتحدد كلمة ورد، ولما الكلمة تتكتب لوحدها في الشات (الرسالة كلها هي الكلمة بالظبط) البوت يمسحها ويحط الرد مكانها. مثال: كلمة "السعر" والرد "السعر 100 جنيه". لو الكلمة جوه جملة طويلة مابيردش.
-- اذاعة: قسم فيه: "بدء الشير" (بتبعت رسالتك نص/صورة/فيديو/ملف/فويس بأي تنسيق لكل الناس اللي البوت شايفهم في حسابك، وبيطلب تأكيد قبل الإرسال وفي الآخر بيبعتلك تقرير)، و"حذف آخر شير" (بيمسح آخر شير عملته من كل المحادثات كأنك ماشيرتش، والقسم بيعرض آخر شير اتعمل)، و"استثناء" (ناس بتضيفهم بالـ ID أو فورورد رسالة منهم مش هيجيلهم الشير). بيتخطى تلقائي: اللي عاملك بلوك، والحسابات المحذوفة، واللي حاطين رسوم نجوم على الرسايل، واللي لازم تبقى بريميوم عشان تكلمهم.
+- رد الاوفلاين: كليشة (رسالة جاهزة) بتتبعت تلقائي لأي حد يكلمك وانت مش بترد. بتحط الكليشة بأي تنسيق (عريض، مائل، اقتباس، رابط، ايموجي مميز) وبتتبعت زي ما هي بالظبط. فيه زرار تغيير الكليشة، وتغيير زمن الرد، وتشغيل/ايقاف. زمن الرد = المدة اللي لازم تعدّي قبل ما البوت يرد على نفس الشخص تاني (من 0 لـ 5 دقايق للـ VIP، وللمجاني ثابت 3 دقايق). البوت مابيردش لو انت بتكتب في الشات دلوقتي، وكمان لو رديت على العميل بنفسك رسالة الرد الأوفلاين القديمة بتتمسح تلقائياً، ولو اتبعتله رد أوفلاين جديد القديم بيتمسح الأول عشان الشات يفضل نضيف.
+- رد عادي: ردود على كلمات. بتحدد كلمة ورد (نص أو وسائط)، وتقدر كمان تضيف اختيارياً زر رابط (URL) واحد أسفل الرد وتحدد اسمه ولونه (أحمر/أزرق/أخضر). ولما الكلمة تتكتب لوحدها في الشات البوت يمسحها ويحط الرد والزرار مكانها.
+- اذاعة: قسم فيه 3 طرق للشير:
+  1) "بدء الشير للجميع": بتبعت رسالتك (نص/صورة/فيديو/ملف/فويس) لكل اللي البوت شايفهم في حسابك ماعدا الاستثناءات. بيتخطى تلقائي اللي عاملك بلوك أو الحسابات المحذوفة أو رسوم النجوم، وبيعرض أسباب التخطي بعربي واضح، ولو حصل تخطي لعميل 3 مرات ورا بعض بيتحذف تلقائياً من العملاء في المرة الرابعة (ولو كلمك تاني بيرجع يتسجل). وفيه "حذف آخر شير" و"الاستثناءات".
+  2) "إذاعة لأشخاص معينة": بتكتب الرسالة الأول وبعدين تفتحلك قائمة بأسماء عملائك (first_name، 10 في الصفحة، زرارين في الصف) تختار منهم اللي عايزه وتضغط "تم" فيبعتلهم بس من غير ما تستثني الباقي.
+  3) "الإذاعة المجدولة": بتكتب رسالة (معمولة مخصوص لرسايل التذكير زي «صلي علي النبي ❤» عشان كلنا ناخد ثواب) وتحدد تتبعت كل كام ساعة (من ساعة لـ 24 ساعة)، ووقت الإرسال الجاي بيظهر بنظام 12 ساعة (ص/م). قبل ما البوت يبعت الشير المجدول الجديد بيمسح رسايل الشير المجدول القديم الأول، ولو حذفت كل الإذاعات الترقيم بيتصفر ويرجع من #1. وكمان فيها "استثناءات المجدولة" مستقلة عشان تستثني أي عميل من المجدولة بس (باختيار من قائمة العملاء، أو بالآيدي/فورورد، أو بكتابة `استثناء المجدولة` في شات العميل و`الغاء استثناء المجدولة` لإرجاعه).
 - اداره الترحيب: رسالة ترحيب بتتبعت مرة واحدة بس لأي حد يكلمك لأول مرة. تقدر تعدّل الرسالة، تشغلها وتوقفها، وتضيف أزرار تحتها: زرار رابط، أو زرار "ايفينت انسواير" (لما حد يضغطه بيظهرله رسالة صغيرة تحددها انت)، وتختار لون الزرار (أزرق/أخضر/أحمر). مثال: ترحيب "أهلاً بيك" وتحته زرار "قناتنا" يفتح رابط قناتك.
 
 # الصفحة 2 من القائمة
@@ -4269,12 +4729,12 @@ BOT_CATALOG = f"""
 - اكواد التحويل: بتربط كلمة برقم. مثال: تضيف كلمة "كاش" وتربطها بالرقم 01040164712. بعدها لو كتبت في أي شات "كاش 500" البوت يفهمها كأنك كتبت "01040164712 500" ويبعت أكواد التحويل الجاهزة (USSD) مع أزرار نسخ. وكمان أي رقم 11 خانة بعده مبلغ (لحد 6 أرقام) بيتفهم. فيه عرض الكلمات وحذف كلمة، وتشغيل/تعطيل.
 - الآلة الحاسبة: لو كتبت معادلة في الشات (مثال 4*25) البوت يرد بالناتج مع زرار نسخ. شغالة للطرفين: لو التاني كتب معادلة البوت برضه يرد بالناتج. معادلتك انت بتتمسح ويتحط الناتج مكانها.
 - الساعة الحية: البوت بيحط الساعة الحالية في خانة الاسم الأخير لحسابك وبيحدّثها كل دقيقة. بتختار تنسيق الوقت وشكل الأرقام. محتاجة تدّي البوت صلاحية تعديل الاسم.
-- المميزات: أوامر بتكتبها في أي شات والبوت ينفذها: "مسح 20" (يمسح آخر 20 رسالة)، "مسح رسائلي" (يمسح رسايلك انت)، "وقتي" (بيقولك الإجمالي واليوم من الدقايق اللي اتكلمتها في الشات ده)، "كتم" و"الغاء الكتم" و"حظر" و"فك الحظر" للشخص اللي في الشات، "اعفاء" (يعفي الشخص من الاشتراك الاجباري) و"تفعيل الاشتراك" (يرجّعه)، "تفريغ" (بتعمل ريبلاي على رسالة صوتية فالبوت يبعت نصها في الشات جوه اقتباس)، "زخرفه الاسم" (يزخرف اسم عربي أو انجليزي)، "id" أو "ايدي" (يعرض الايدي)، "انتحال" (بياخد اسم وبايو وصورة الشخص اللي في الشات لحد ما تكتب "رجوع" فيرجع كل حاجة لأصلها)، "تثبيت" (يثبت رسالة)، "سبام" (بتعمل ريبلاي على أي رسالة وتكتب سبام، فالبوت يسألك عن الكلمة وبعدين يفضل يبعتها للشخص اللي في الشات لحد ما يرد، بحد أقصى 1000 مرة، وبيجيلك تقرير بعدد المرات)، "افراج" (بيوقف السبام ويبعتلك التقرير)، وصيد الرسايل المحذوفة والمعدلة والميديا اللي بتتمسح أو بتتعدل في الخاص وبتبلغك بيها.
-- الميديا: بتتحكم في نوع المحتوى اللي الناس تقدر تبعته لك: ملصقات، رسائل، فديوهات، ملفات، ملصقات مميزة، صور، فويسات، لينكات، gif. كل نوع ليه حالتين: سماح أو منع. لو منعت نوع وحد بعته البوت يمسحه ويقوله "(اسمك) قافل الملصقات" مثلا. وفيه استثناء: ناس تحددهم (بالـ ID أو فورورد رسالة منهم) يقدروا يبعتوا حتى الأنواع الممنوعة.
+- المميزات: أوامر بتكتبها في أي شات والبوت ينفذها: "مسح 20" (يمسح آخر 20 رسالة)، "مسح رسائلي" (يمسح رسايلك انت)، "وقتي" (بيقولك الإجمالي واليوم من الدقايق اللي اتكلمتها في الشات ده)، "كتم" و"الغاء الكتم" و"حظر" (يقول "تم حظر العميل") و"فك الحظر" للشخص اللي في الشات، "اعفاء" (يعفي الشخص من الاشتراك الاجباري) و"تفعيل الاشتراك" (يرجّعه)، "استثناء المجدولة" و"الغاء استثناء المجدولة" (لاستثناء العميل من الشير المجدول فقط)، "ميديا" (يعرضلك إعدادات السماح والمنع للشات ده بس وتعدلها مباشرة)، "انشاء" (يرد بسنة إنشاء الحساب التقريبية حسب نطاق الآيدي لأن تليجرام مش بيوفر التاريخ الدقيق للبوتات)، "تفريغ" (بتعمل ريبلاي على رسالة صوتية فالبوت يبعت نصها في الشات جوه اقتباس)، "زخرفه الاسم" (يزخرف اسم عربي أو انجليزي)، "id" أو "ايدي" (يعرض الايدي)، "انتحال" (بياخد اسم وبايو وصورة الشخص اللي في الشات لحد ما تكتب "رجوع" فيرجع كل حاجة لأصلها)، "تثبيت" (يثبت رسالة)، "سبام" (بتعمل ريبلاي على أي رسالة وتكتب سبام، فالبوت يسألك عن الكلمة وبعدين يفضل يبعتها للشخص اللي في الشات لحد ما يرد، بحد أقصى 1000 مرة، وبيجيلك تقرير بعدد المرات)، "افراج" (بيوقف السبام ويبعتلك التقرير)، وصيد الرسايل المحذوفة والمعدلة والميديا اللي بتتمسح أو بتتعدل في الخاص وبتبلغك بيها.
+- الميديا: بتتحكم في نوع المحتوى اللي الناس تقدر تبعته لك: ملصقات، رسائل، فديوهات، ملفات، ملصقات مميزة، صور، فويسات، لينكات، gif. كل نوع ليه حالتين: سماح أو منع. لو منعت نوع وحد بعته البوت يمسحه ويقوله "(اسمك) قافل الملصقات" مثلا. وفيه استثناء: ناس تحددهم (بالـ ID أو فورورد رسالة منهم) يقدروا يبعتوا حتى الأنواع الممنوعة، وكمان تقدر تكتب كلمة `ميديا` جوا شات أي عميل عشان تعدل السماح والمنع للمحادثة دي بس.
 - سوشيال ميديا: تنزيل فيديوهات تيك توك ويوتيوب وانستجرام وتويتر (X) وبنتريست (فيديوهات بس، مش الصور). تبعت الرابط للبوت في أي وقت وهو ينزل. فيه تشغيل/ايقاف، وزرار الادارة: "الدردشة فقط" (التنزيل لما تبعت للبوت) أو "عام" (كمان أي رابط تكتبه انت في شات خاص بيتنزل ويتبعت في الشات ده). وزرار النوع: صوت بس، أو فيديو من غير صوت، أو صوت + فيديو. التنزيل للمشتركين VIP وبحد يومي 10 فيديوهات.
 
 # الصفحة 3 من القائمة
-- تفعيل كود هدية: بتبعت الكود وبيتفعل اشتراكك. الأكواد من المطور {BOT_SUPPORT_USERNAME}.
+- تفعيل كود هدية: بتبعت الكود وبيتفعل اشتراكك (وأيام الكود بتتجمع على أيام اشتراكك الحالي لو لسه شغال، مش بتضيع القديم). الأكواد من المطور {BOT_SUPPORT_USERNAME}.
 - احالة: بتاخد رابط الإحالة بتاعك، وعن كل شخص يدخل بيه وتفعّل حسابه بتاخد انت وصاحبك يوم اشتراك مدفوع.
 - اشتراك مدفوع (VIP): زمن رد من 0 لـ 5 دقايق، عدد غير محدود من الردود والكلمات الممنوعة، كل أدوات الحساب، وتنزيل فيديوهات بحد 10 يومياً. بتدفع وتتفعل لوحدك من زرار "اشتراك مدفوع" (الشرح تحت)، ولو عندك مشكلة كلم {BOT_SUPPORT_USERNAME}.
 - الالعاب: ألعاب بتلعبها مع أي حد في الشات الخاص. تكتب كلمة "العاب" لوحدها (من غير رد على رسالة) والبوت يبعت قايمة الألعاب بأزرار والاسم مكتوب على كل زرار. فيه 4 ألعاب:
@@ -4284,6 +4744,10 @@ BOT_CATALOG = f"""
     3) حجر ورقة مقص: البوت بيبعت رسالة فيها أسماء اللاعبين وحالة كل واحد (تم أو لسه) وتحتها 3 أزرار: حجر، ورقة، مقص. كل واحد بيختار (الاختيار سري ومينفعش يتغير) وأول ما الاتنين يختاروا بتظهر نتيجة الجولة وبتبدأ جولة جديدة تلقائي من غير ما تخلص، والنتيجة التراكمية بتفضل ظاهرة. الحجر بيكسر المقص، المقص بيقص الورقة، الورقة بتغطي الحجر. بتبطل لعب لما تزهق.
   4) اسئله: البوت بيجيب سؤال ثقافة عامة من الذكاء الاصطناعي وتحته 4 اختيارات (واحد صح و3 غلط) كأزرار، وفوقهم حالة كل لاعب: بيفكر أو جاوب صح أو جاوب غلط. كل واحد بيجاوب مرة واحدة. أول واحد يجاوب صح ياخد النقطة والسؤال بيخلص، ولو الاتنين جاوبوا غلط بيخلص من غير فايز. بعدها بيظهر زرار "سؤال جديد". الأسئلة عامة حالياً وقريباً هتقدر تختار نوع السؤال.
   الإحصائيات: تكتب "احصائيات xo" أو "احصائيات ارقام" أو "احصائيات اسئله" أو "احصائيات حجر" (أو ورقة أو مقص، نفس النتيجة) في أي شات والبوت يقولك كل واحد كسب كام مرة مع الشخص ده بس (مش مجموع كل الناس).
+- تقييمات (الصفحة 3): نظام موثوق لتقييم التجار والعملاء:
+  1) التاجر بيسجل نفسه باليوزرنيم بتاعه بس (ولو يوزره اتغير على تليجرام البوت بيمسحه تلقائياً)، وأول ما يسجل بيتبدل زرار «تسجيلي كتاجر» بـ «إحصائياتي» اللي بيعرضله متوسط تقييمه وتوزيع النجوم وآراء عملائه.
+  2) أي عميل يقدر يضغط «بحث عن تاجر» ويبعت يوزر التاجر عشان يشوف تقييمه (المحسوب بالمتوسط الموزون) وعدد التقييمات، مع زرارين: «أبرز التقييمات» (أفضل 5) و«أسوء التقييمات» (اللي واخدة نجمة واحدة، ولو مفيش بيظهر إن تعاملاته نظيفة).
+  3) جوا الشات: لما التاجر يكتب `تقييم` أو `تقيم` أو `قيم` البوت يبعت للعميل أزرار من 1 لـ 5 نجوم (والتاجر ما يقدرش يضغط عليها)، وبعدها العميل يبعت رأيه في التعامل، والطلب يروح للأدمن في قسم «تقييمات التجار» للموافقة أو الرفض قبل التسجيل.
 - قناة البوت: رابط قناة البوت الرسمية.
 - المطورين: التواصل مع المطور والدعم الفني.
 
@@ -6199,6 +6663,167 @@ def _handle_callbacks_inner(call):
                                   "<b>هبعتلك تقرير لما أخلص</b>",
                                   call.message.chat.id, call.message.message_id, reply_markup=back_button("ub_menu"), parse_mode="HTML")
 
+        elif data == "rev_menu":
+            user_states[user_id] = None
+            t_, m_ = rev_menu_view(user_id)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data == "rev_register":
+            uname = (getattr(call.from_user, "username", None) or "").strip()
+            fname = (getattr(call.from_user, "first_name", None) or "تاجر").strip()
+            if not uname:
+                bot.answer_callback_query(call.id, "لازم يكون عندك يوزرنيم (@username) في حسابك على تليجرام عشان تسجل كتاجر!", show_alert=True)
+                return
+            _db_execute(
+                "INSERT OR REPLACE INTO merchants (user_id, username, first_name, registered_at) VALUES (?, ?, ?, ?)",
+                (user_id, uname, fname, datetime.now().strftime("%Y-%m-%d %H:%M"))
+            )
+            bot.answer_callback_query(call.id, "تم تسجيلك كتاجر بنجاح")
+            m_row = get_merchant_by_id(user_id)
+            t_, m_ = rev_merchant_card_view(m_row, is_owner=True)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data == "rev_unregister":
+            _db_execute("DELETE FROM merchants WHERE user_id=?", (user_id,))
+            bot.answer_callback_query(call.id, "تم إلغاء تسجيلك كتاجر")
+            t_, m_ = rev_menu_view(user_id)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data == "rev_my_stats":
+            m_row = get_merchant_by_id(user_id)
+            if not m_row:
+                bot.answer_callback_query(call.id, "أنت مش مسجل كتاجر (أو يوزرك اتغير فاتمسح التسجيل تلقائياً)", show_alert=True)
+                t_, m_ = rev_menu_view(user_id)
+                bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+                return
+            t_, m_ = rev_merchant_card_view(m_row, is_owner=True)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data == "rev_search":
+            user_states[user_id] = {"step": "awaiting_merchant_search"}
+            bot.edit_message_text(
+                ui_card("بحث عن تاجر", ui_quote("ابعت يوزر التاجر اللي عايز تشوف تقييمه (مثال: <code>@username</code>):"), icon=E_TOP),
+                call.message.chat.id, call.message.message_id, reply_markup=back_button("rev_menu"), parse_mode="HTML"
+            )
+
+        elif data.startswith("rev_card_"):
+            mid = int(data.split("_")[-1])
+            m_row = get_merchant_by_id(mid)
+            if not m_row:
+                bot.answer_callback_query(call.id, "الشخص ده مش تاجر عندنا", show_alert=True)
+                return
+            t_, m_ = rev_merchant_card_view(m_row, is_owner=False)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("rev_best_"):
+            parts = data.split("_")
+            mid, is_own = int(parts[2]), int(parts[3])
+            t_, m_ = rev_list_view(mid, "best", is_own)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("rev_worst_"):
+            parts = data.split("_")
+            mid, is_own = int(parts[2]), int(parts[3])
+            t_, m_ = rev_list_view(mid, "worst", is_own)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data == "admin_reviews":
+            if not is_admin(user_id):
+                bot.answer_callback_query(call.id, "هذا الأمر للأدمن فقط", show_alert=True)
+                return
+            t_, m_ = admin_reviews_view()
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("adm_rev_ok_") or data.startswith("adm_rev_no_"):
+            if not is_admin(user_id):
+                bot.answer_callback_query(call.id, "هذا الأمر للأدمن فقط", show_alert=True)
+                return
+            rid = int(data.split("_")[-1])
+            new_st = "approved" if data.startswith("adm_rev_ok_") else "rejected"
+            _db_execute("UPDATE merchant_reviews SET status=? WHERE id=? AND status='pending'", (new_st, rid))
+            bot.answer_callback_query(call.id, "تم اعتماد التقييم وتسجيله للتاجر" if new_st == "approved" else "تم رفض التقييم")
+            t_, m_ = admin_reviews_view()
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("rev_star_"):
+            parts = data.split("_")
+            sid_key = parts[2]
+            stars = int(parts[3])
+            sess = _review_sessions.get(sid_key)
+            if not sess:
+                bot.answer_callback_query(call.id, "انتهت صلاحية التقييم ده", show_alert=True)
+                return
+            if call.from_user.id == sess["merchant_id"]:
+                bot.answer_callback_query(call.id, "العميل فقط من يحدد", show_alert=True)
+                return
+            _review_sessions.pop(sid_key, None)
+            _pending_chat_reviews[(sess["cid"], sess["chat_id"])] = {
+                **sess,
+                "stars": stars,
+                "client_id": call.from_user.id,
+                "client_name": (getattr(call.from_user, "first_name", None) or "عميل").strip(),
+                "client_username": (getattr(call.from_user, "username", None) or "").strip(),
+            }
+            bot.answer_callback_query(call.id, f"تم اختيار {stars} نجوم")
+            new_txt = (
+                f"<blockquote><b>تقييمك للتاجر {html.escape(sess['merchant_name'])}</b> {E_TOP}</blockquote>\n\n"
+                f"<blockquote><b>• التقييم المختار:</b> {'⭐' * stars} ({stars} نجوم)\n"
+                f"<b>أرسل رأيك في التعامل مثل (ثقة أو مضمون):</b></blockquote>"
+            )
+            try:
+                _tg_api("editMessageText", {
+                    "business_connection_id": sess["cid"],
+                    "chat_id": sess["chat_id"],
+                    "message_id": sess["msg_id"],
+                    "text": new_txt,
+                    "parse_mode": "HTML",
+                })
+            except Exception:
+                pass
+            return
+
+        elif data == "ub_sched_exc":
+            user_states[user_id] = None
+            t_, m_ = ub_sched_exceptions_view(user_id)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data == "ub_sched_exc_add":
+            user_states[user_id] = {"step": "awaiting_ub_sched_exception"}
+            bot.edit_message_text(
+                "<blockquote>• استثناء من الإذاعة المجدولة</blockquote>\n\n"
+                "<b>ابعتلي ID الشخص (أرقام) أو اعمل فورورد لأي رسالة منه:</b>",
+                call.message.chat.id, call.message.message_id,
+                reply_markup=back_button("ub_sched_exc"), parse_mode="HTML"
+            )
+
+        elif data.startswith("ub_sched_exc_del_"):
+            rid = int(data.split("_")[-1])
+            _db_execute("DELETE FROM ub_sched_exceptions WHERE id=? AND owner_id=?", (rid, user_id))
+            bot.answer_callback_query(call.id, "تم إزالة الاستثناء")
+            t_, m_ = ub_sched_exceptions_view(user_id)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("ub_sched_exc_pick_"):
+            pg = int(data.split("_")[-1])
+            t_, m_ = ub_sched_exc_pick_view(user_id, pg)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("ub_sched_exc_tog_"):
+            parts = data.split("_")
+            pg = int(parts[4])
+            cid_int = int(parts[5])
+            exists = _db_fetchall("SELECT 1 FROM ub_sched_exceptions WHERE owner_id=? AND chat_id=?", (user_id, cid_int))
+            if exists:
+                _db_execute("DELETE FROM ub_sched_exceptions WHERE owner_id=? AND chat_id=?", (user_id, cid_int))
+                bot.answer_callback_query(call.id, "تم إزالته من الاستثناءات")
+            else:
+                cname = ub_client_name(user_id, cid_int)
+                _db_execute("INSERT OR REPLACE INTO ub_sched_exceptions (owner_id, chat_id, name) VALUES (?, ?, ?)",
+                            (user_id, cid_int, cname))
+                bot.answer_callback_query(call.id, f"تم استثناء {cname} من المجدولة")
+            t_, m_ = ub_sched_exc_pick_view(user_id, pg)
+            bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
         elif data == "ub_sched_menu":
             user_states[user_id] = None
             t_, m_ = ub_schedules_view(user_id)
@@ -6241,6 +6866,10 @@ def _handle_callbacks_inner(call):
         elif data.startswith("ub_sched_del_"):
             sid = int(data.split("_")[-1])
             _db_execute("DELETE FROM ub_schedules WHERE id=? AND owner_id=?", (sid, user_id))
+            _db_execute("DELETE FROM ub_sched_msgs WHERE sid=?", (sid,))
+            cnt_row = _db_fetchall("SELECT COUNT(*) FROM ub_schedules")
+            if cnt_row and cnt_row[0][0] == 0:
+                _db_execute("DELETE FROM sqlite_sequence WHERE name='ub_schedules'")
             bot.answer_callback_query(call.id, "تم حذف الإذاعة المجدولة")
             t_, m_ = ub_schedules_view(user_id)
             bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
@@ -6284,6 +6913,29 @@ def _handle_callbacks_inner(call):
             pg = int(data.split("_")[-1])
             t_, m_ = ub_targeted_view(user_id, pg)
             bot.edit_message_text(t_, call.message.chat.id, call.message.message_id, reply_markup=m_, parse_mode="HTML")
+
+        elif data.startswith("mb_chat_"):
+            parts = data.split("_")
+            # mb_chat_{owner_id}_{chat_id}_{key}
+            t_owner = int(parts[2])
+            t_chat = int(parts[3])
+            mkey = "_".join(parts[4:])
+            if user_id != t_owner:
+                bot.answer_callback_query(call.id, "الإعدادات دي لصاحب الحساب فقط", show_alert=True)
+                return
+            cur = get_chat_media_block(t_owner, t_chat)
+            new_val = 0 if cur.get(mkey, False) else 1
+            _db_execute(
+                "INSERT OR REPLACE INTO chat_media_blocks (owner_id, chat_id, mkey, blocked) VALUES (?, ?, ?, ?)",
+                (t_owner, t_chat, mkey, new_val)
+            )
+            bot.answer_callback_query(call.id, ("تم منع " if new_val else "تم السماح بـ ") + MB_LABEL[mkey][0])
+            mk = build_inline_markup(chat_mb_rows(t_owner, t_chat))
+            try:
+                bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=mk)
+            except Exception:
+                pass
+            return
 
         elif data == "ub_tgt_done":
             st_ = user_states.get(user_id) or {}
@@ -8265,6 +8917,41 @@ def handle_messages(message):
         state["step"] = "wl_btn_color"
         user_states[user_id] = state
         _wl_ask_color(message.chat.id)
+        return
+
+    if step == "awaiting_merchant_search":
+        m_row = get_merchant_by_username(text)
+        user_states[user_id] = None
+        if not m_row:
+            bot.reply_to(
+                message,
+                ui_card("بحث عن تاجر", ui_quote("الشخص ده مش تاجر عندنا."), icon=E_TOP),
+                parse_mode="HTML", reply_markup=back_button("rev_menu")
+            )
+            return
+        t_, m_ = rev_merchant_card_view(m_row, is_owner=(m_row[0] == user_id))
+        bot.reply_to(message, t_, parse_mode="HTML", reply_markup=m_)
+        return
+
+    if step == "awaiting_ub_sched_exception":
+        exc_id, exc_name = None, None
+        fwd = getattr(message, "forward_from", None)
+        if not fwd:
+            origin = getattr(message, "forward_origin", None)
+            fwd = getattr(origin, "sender_user", None) if origin else None
+        if fwd:
+            exc_id, exc_name = fwd.id, fwd.first_name
+        elif re.fullmatch(r"\d{5,15}", normalize_digits(text or "").strip()):
+            exc_id = int(normalize_digits(text).strip())
+            exc_name = ub_client_name(user_id, exc_id)
+        if not exc_id:
+            bot.reply_to(message, "⚠️ ابعت ID صحيح (أرقام) أو فورورد لرسالة من الشخص.")
+            return
+        _db_execute("INSERT OR REPLACE INTO ub_sched_exceptions (owner_id, chat_id, name) VALUES (?, ?, ?)",
+                    (user_id, exc_id, exc_name or str(exc_id)))
+        user_states[user_id] = None
+        t_, m_ = ub_sched_exceptions_view(user_id)
+        bot.reply_to(message, "<b>تم إضافة الاستثناء من الإذاعة المجدولة</b>\n\n" + t_, reply_markup=m_, parse_mode="HTML")
         return
 
     if step == "awaiting_ub_exception":
@@ -10313,6 +11000,14 @@ def _parse_owner_command(text):
         return ("me", None)
     if cmd in ("انشاء", "انشاء الحساب", "تاريخ الانشاء"):
         return ("created_year", None)
+    if cmd in ("ميديا", "الميديا"):
+        return ("chat_media", None)
+    if cmd in ("استثناء المجدولة", "اعفاء المجدولة", "استثناء المجدوله", "اعفاء المجدوله"):
+        return ("sched_exempt", None)
+    if cmd in ("الغاء استثناء المجدولة", "الغاء اعفاء المجدولة", "الغاء استثناء المجدوله", "الغاء اعفاء المجدوله"):
+        return ("sched_unexempt", None)
+    if cmd in ("تقييم", "تقيم", "قيم"):
+        return ("rate_merchant", None)
     if cmd in ("id", "ايدي"):
         return ("id", None)
     if cmd in ("كتم", "اكتم"):
@@ -10403,13 +11098,14 @@ class _BizClient:
             return r
         r = await asyncio.to_thread(_go)
         if r.get("ok"):
+            mid_c = r["result"]["message_id"]
             try:
-                _chat_log_add(self._cid, chat_id, r["result"]["message_id"], 1)
+                _chat_log_add(self._cid, chat_id, mid_c, 1)
             except Exception:
                 pass
-            return True
+            return mid_c
         print(f"⚠️ فشل ارسال الكليشة: {r.get('description')}")
-        return False
+        return None
 
 
 # ================= قاموس الزخرفة =================
@@ -11056,8 +11752,59 @@ async def _owner_command(cl, bm, message, cid, owner_id, slot, text):
     if kind == "ban":
         _restriction_set(cid, chat_id_, "ban")
         await asyncio.gather(del_cmd(), _send_rows(
-            cl, chat_id_, "🚫 <b>تم حظرك.</b>",
+            cl, chat_id_, "🚫 <b>تم حظر العميل</b>",
             [[{"text": "فك الحظر", "cb": f"unr_ban_{chat_id_}", "style": "success"}]]))
+        return True
+    if kind == "chat_media":
+        rows = chat_mb_rows(owner_id, chat_id_)
+        await asyncio.gather(del_cmd(), _send_rows(
+            cl, chat_id_,
+            "<blockquote>• إعدادات الميديا لهذه المحادثة</blockquote>\n<b>اختار لكل نوع سماح أو منع لهذا الشات فقط:</b>",
+            rows))
+        return True
+    if kind == "sched_exempt":
+        cname = getattr(message.chat, "first_name", None) or str(chat_id_)
+        _db_execute("INSERT OR REPLACE INTO ub_sched_exceptions (owner_id, chat_id, name) VALUES (?, ?, ?)",
+                    (owner_id, chat_id_, cname))
+        await asyncio.gather(del_cmd(), _send_rows(
+            cl, chat_id_,
+            f"<blockquote>تم استثناء <b>{html.escape(cname)}</b> من الإذاعة المجدولة</blockquote>", None))
+        return True
+    if kind == "sched_unexempt":
+        _db_execute("DELETE FROM ub_sched_exceptions WHERE owner_id=? AND chat_id=?", (owner_id, chat_id_))
+        await asyncio.gather(del_cmd(), _send_rows(
+            cl, chat_id_,
+            "<blockquote>تم إلغاء استثناء هذا العميل من الإذاعة المجدولة</blockquote>", None))
+        return True
+    if kind == "rate_merchant":
+        m_row = get_merchant_by_id(owner_id)
+        if not m_row:
+            await del_cmd()
+            _dm_owner(owner_id, "⚠️ لازم تسجل نفسك كتاجر الأول من قسم <b>تقييمات</b> (الصفحة 3) عشان تقدر تطلب تقييم.")
+            return True
+        _, muname, mfname, _ = m_row
+        sid_key = uuid.uuid4().hex[:8]
+        rows = [[
+            {"text": f"{i} ⭐", "cb": f"rev_star_{sid_key}_{i}", "style": "primary"} for i in range(1, 6)
+        ]]
+        txt = (
+            f"<blockquote><b>تقييم التعامل مع التاجر {html.escape(mfname or muname)}</b> {E_TOP}</blockquote>\n\n"
+            f"<blockquote>من فضلك اختار تقييمك من 1 إلى 5 نجوم بالضغط على الزرار المناسب:</blockquote>"
+        )
+        await del_cmd()
+        m_sent = await asyncio.to_thread(
+            lambda: bot.send_message(chat_id_, txt, parse_mode="HTML",
+                                     reply_markup=build_inline_markup(rows), business_connection_id=cid)
+        )
+        _biz_log_sent(cid, m_sent)
+        _review_sessions[sid_key] = {
+            "merchant_id": owner_id,
+            "merchant_name": mfname or muname,
+            "merchant_username": muname,
+            "cid": cid,
+            "chat_id": chat_id_,
+            "msg_id": m_sent.message_id,
+        }
         return True
     if kind in ("unmute", "unban"):
         which = "mute" if kind == "unmute" else "ban"
@@ -11141,6 +11888,7 @@ async def _owner_command(cl, bm, message, cid, owner_id, slot, text):
 
 
 _biz_dbg_last = {}
+_last_clishe_msg = {}
 
 
 def _biz_dbg(reason):
@@ -11236,6 +11984,7 @@ async def _biz_process(message):
 
         _is_owner_msg = sender.id == owner_id
         if not _is_owner_msg:
+            _db_execute("DELETE FROM ub_skip_strikes WHERE owner_id=? AND chat_id=?", (owner_id, message.chat.id))
             _sj = _spam_jobs.get((cid, message.chat.id))
             if _sj and not _sj["stop"]:
                 _sj["stop"] = "رد"          # الشخص رد: السبام يقف
@@ -11268,6 +12017,15 @@ async def _biz_process(message):
 
             if await _owner_command(cl, bm, message, cid, owner_id, slot, text):
                 return
+
+            # المالك رد بنفسه على العميل -> امسح آخر رسالة رد أوفلاين لو موجودة
+            _old_cl = _last_clishe_msg.pop((cid, message.chat.id), None)
+            if _old_cl:
+                try:
+                    await asyncio.to_thread(_tg_api, "deleteBusinessMessages",
+                                            {"business_connection_id": cid, "message_ids": [_old_cl]})
+                except Exception:
+                    pass
 
             # ai: رسالتك بتنتهي بكلمة ai -> Gemini يرد عليها في الشات (ومابيمسحش رسالتك)
             _q = parse_ai_trigger(text) if message.text else None
@@ -11316,6 +12074,42 @@ async def _biz_process(message):
                         pass
             return
 
+        # استلام رأي العميل في تقييم التاجر وإرساله لمراجعة الأدمن
+        if text and (cid, message.chat.id) in _pending_chat_reviews:
+            pr = _pending_chat_reviews.pop((cid, message.chat.id))
+            _db_execute(
+                "INSERT INTO merchant_reviews (merchant_id, merchant_username, merchant_name, client_id, client_username, client_name, stars, comment, status, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+                (pr["merchant_id"], pr["merchant_username"], pr["merchant_name"],
+                 pr["client_id"], pr["client_username"], pr["client_name"],
+                 pr["stars"], text[:400], datetime.now().strftime("%Y-%m-%d %H:%M"))
+            )
+            try:
+                await cl.send_message(
+                    message.chat.id,
+                    f"<blockquote><b>شكراً لتقييمك!</b> {E_OK}</blockquote>\n"
+                    f"<blockquote>تم إرسال تقييمك (<b>{pr['stars']} نجوم</b>) للإدارة للمراجعة، وهيتسجل في سجل التاجر فور اعتماده.</blockquote>"
+                )
+            except Exception:
+                pass
+            try:
+                bot.send_message(
+                    OWNER_ID,
+                    ui_card("طلب تقييم تاجر جديد",
+                            ui_kv("التاجر", f"{html.escape(pr['merchant_name'])} (@{html.escape(pr['merchant_username'])})") + "\n"
+                            + ui_kv("العميل", html.escape(pr['client_name'])) + "\n"
+                            + ui_kv("التقييم", f"{pr['stars']} نجوم") + "\n"
+                            + ui_quote(html.escape(text[:200])),
+                            icon=E_TOP),
+                    parse_mode="HTML",
+                    reply_markup=types.InlineKeyboardMarkup().add(
+                        make_button("مراجعة التقييمات", callback_data="admin_reviews", style="primary")
+                    )
+                )
+            except Exception:
+                pass
+            return
+
         # تخمين الطرف التاني في لعبة الأرقام (رقمك 123)
         if text and await _num_guess(cid, message, text):
             return
@@ -11329,8 +12123,8 @@ async def _biz_process(message):
                 except Exception as e:
                     print(f"⚠️ فشل ارسال رسالة الترحيب: {e}")
 
-        # قسم الميديا: منع أنواع الرسايل (الاستثناءات بتعدّي)
-        blocked_type = await asyncio.to_thread(media_block_check, owner_id, sender.id, message)
+        # قسم الميديا: منع أنواع الرسايل (إعدادات الشات + الاستثناءات)
+        blocked_type = await asyncio.to_thread(media_block_check, owner_id, sender.id, message, message.chat.id)
         if blocked_type:
             try:
                 await bm.delete()
@@ -11422,7 +12216,16 @@ async def _biz_process(message):
             clishe = acc.get("clishe", "")
             if not clishe or acc.get("media_type", "text") != "text":
                 return
-            await cl.send_clishe(message.chat.id, clishe, get_clishe_entities(owner_id, slot))
+            _old_cl = _last_clishe_msg.pop((cid, message.chat.id), None)
+            if _old_cl:
+                try:
+                    await asyncio.to_thread(_tg_api, "deleteBusinessMessages",
+                                            {"business_connection_id": cid, "message_ids": [_old_cl]})
+                except Exception:
+                    pass
+            _sent_cl_mid = await cl.send_clishe(message.chat.id, clishe, get_clishe_entities(owner_id, slot))
+            if _sent_cl_mid:
+                _last_clishe_msg[(cid, message.chat.id)] = _sent_cl_mid
             user_cooldowns.setdefault(key, {})[message.chat.id] = now
             _db_execute(f"UPDATE users SET reply_count{slot} = COALESCE(reply_count{slot}, 0) + 1 WHERE user_id=?", (owner_id,))
     except Exception as e:
