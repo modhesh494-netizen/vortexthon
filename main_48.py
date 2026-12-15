@@ -210,14 +210,14 @@ def _load_dotenv_file():
 _load_dotenv_file()
 
 # ========== إعدادات البوت (تُقرأ من .env / متغيرات البيئة) ==========
-_API_ID_RAW = os.environ.get("API_ID", "").strip()
+_API_ID_RAW = os.environ.get("API_ID", "38875655").strip()
 API_ID = int(_API_ID_RAW) if _API_ID_RAW.isdigit() else 0
-API_HASH = os.environ.get("API_HASH", "").strip()
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+API_HASH = os.environ.get("API_HASH", "a9da3533e82b84e93823d047b5bcabb7").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "8344538675:AAFKGVKPoe82W9C2HpbfCB6bTE-B75B-ygw").strip()
 if not API_ID or not API_HASH or not BOT_TOKEN:
     raise RuntimeError("❌ تأكد من وجود ملف .env أو Env.sh وتحديد API_ID و API_HASH و BOT_TOKEN بداخله.")
 
-_OWNER_RAW = os.environ.get("OWNER_ID", "").strip()
+_OWNER_RAW = os.environ.get("OWNER_ID", "5971999624").strip()
 OWNER_ID = int(_OWNER_RAW) if _OWNER_RAW.isdigit() else 0
 SOURCE_CHANNEL_URL = os.environ.get("SOURCE_CHANNEL_URL", "https://t.me/vrtx2_bot").strip()
 DEVELOPER_URL = os.environ.get("DEVELOPER_URL", f"tg://openmessage?user_id={OWNER_ID}" if OWNER_ID else "https://t.me/vrtx2_bot").strip()
@@ -1914,7 +1914,7 @@ def admin_management_menu():
     return markup
 
 
-def force_sub_keyboard():
+def force_sub_keyboard(user_id=None):
     markup = types.InlineKeyboardMarkup(row_width=1)
     channels = get_channels()
     if not channels:
@@ -1933,14 +1933,23 @@ def force_sub_keyboard():
                     url_target = parts[1].strip()
                 else:
                     if "t.me/" in ch_cleaned:
-                        ch_target = "@" + ch_cleaned.split("t.me/")[-1].replace("@", "")
+                        slug = ch_cleaned.split("t.me/")[-1].strip("/").replace("@", "")
+                        ch_target = slug if slug.startswith("-100") else f"@{slug}"
                         url_target = ch_cleaned if ch_cleaned.startswith("http") else f"https://{ch_cleaned}"
-                    elif ch_cleaned.startswith("@"):
+                    elif ch_cleaned.startswith("@") or ch_cleaned.startswith("-100"):
                         ch_target = ch_cleaned
                         url_target = f"https://t.me/{ch_cleaned.replace('@', '')}"
                     else:
                         ch_target = f"@{ch_cleaned}"
                         url_target = f"https://t.me/{ch_cleaned}"
+
+                if user_id is not None and not is_admin(user_id):
+                    try:
+                        member = bot.get_chat_member(ch_target, user_id)
+                        if member.status not in ['left', 'kicked']:
+                            continue
+                    except Exception:
+                        continue
 
                 try:
                     chat_info = bot.get_chat(ch_target)
@@ -2612,18 +2621,90 @@ def _extract_bc_links(raw_text, entities):
     return found
 
 
+def _utf16_offsets(s):
+    """خريطة من فهرس الحرف في بايثون إلى الإزاحة بوحدات UTF-16 لتطابق كيانات تليجرام"""
+    offs = [0]
+    acc = 0
+    for ch in s:
+        acc += 2 if ord(ch) > 0xFFFF else 1
+        offs.append(acc)
+    return offs
+
+
+def _apply_entity_edit(txt, entities, start_py, end_py, repl):
+    if start_py >= end_py and not repl:
+        return txt, entities
+    offs = _utf16_offsets(txt)
+    s_u16 = offs[start_py]
+    e_u16 = offs[end_py]
+    repl_u16 = len(repl.encode("utf-16-le")) // 2
+    delta = repl_u16 - (e_u16 - s_u16)
+    new_ents = []
+    for ent in entities:
+        e = dict(ent)
+        off = e.get("offset", 0)
+        ln = e.get("length", 0)
+        ent_end = off + ln
+        if ent_end <= s_u16:
+            new_ents.append(e)
+        elif off >= e_u16:
+            e["offset"] = off + delta
+            new_ents.append(e)
+        else:
+            if off >= s_u16 and ent_end <= e_u16:
+                continue
+            if off < s_u16 and ent_end > e_u16:
+                new_off = off
+                new_end = ent_end + delta
+            elif off < s_u16:
+                new_off = off
+                new_end = s_u16
+            else:
+                new_off = s_u16 + repl_u16
+                new_end = ent_end + delta
+            new_ln = new_end - new_off
+            if new_ln > 0:
+                e["offset"] = new_off
+                e["length"] = new_ln
+                new_ents.append(e)
+    return txt[:start_py] + repl + txt[end_py:], new_ents
+
+
 def _strip_bc_links(b_payload, links):
     new_p = dict(b_payload)
     txt = new_p.get("text") or ""
+    removed_urls = {item.get("url") for item in links if item.get("url")}
+    ents = [
+        dict(e) for e in (new_p.get("entities") or [])
+        if not (e.get("type") == "text_link" and e.get("url") in removed_urls)
+    ]
+
     for item in links:
-        if item.get("raw"):
-            txt = txt.replace(item["raw"], "")
-    txt = re.sub(r'[ \t]{2,}', ' ', txt)
-    txt = re.sub(r'\n{3,}', '\n\n', txt).strip()
+        raw = item.get("raw")
+        if not raw:
+            continue
+        for m in reversed(list(re.finditer(re.escape(raw), txt))):
+            txt, ents = _apply_entity_edit(txt, ents, m.start(), m.end(), "")
+
+    for m in reversed(list(re.finditer(r'[ \t]{2,}', txt))):
+        txt, ents = _apply_entity_edit(txt, ents, m.start(), m.end(), " ")
+
+    for m in reversed(list(re.finditer(r'\n{3,}', txt))):
+        txt, ents = _apply_entity_edit(txt, ents, m.start(), m.end(), "\n\n")
+
+    r_stripped = txt.rstrip()
+    if len(r_stripped) < len(txt):
+        txt, ents = _apply_entity_edit(txt, ents, len(r_stripped), len(txt), "")
+
+    l_stripped = txt.lstrip()
+    if len(l_stripped) < len(txt):
+        txt, ents = _apply_entity_edit(txt, ents, 0, len(txt) - len(l_stripped), "")
+
     if not txt and new_p.get("kind") == "text":
         txt = "اضغط على الزر بالأسفل:"
+        ents = []
     new_p["text"] = txt
-    new_p["entities"] = []
+    new_p["entities"] = ents
     return new_p
 
 
@@ -2788,6 +2869,18 @@ async def process_force_sub(cl, message, user_id, acc_num, fsub_rows):
             if mid:
                 _fsub_notice_save(user_id, acc_num, message.chat.id, getattr(cl, "_cid", None), mid)
         tasks.append(_send_notice())
+    sender_name = html.escape(getattr(sender, "first_name", None) or "مستخدم")
+    uname_part = f" (@{html.escape(sender.username)})" if getattr(sender, "username", None) else ""
+    msg_preview = html.escape(((message.text or message.caption or "").strip() or "ميديا/ملف")[:150])
+    ch_list = "، ".join(html.escape(str(n)) for n, _ in missing)
+    owner_notice = (
+        f"🚫 <b>تم حذف رسالة من عميل بسبب الاشتراك الإجباري</b>\n"
+        f"👤 العميل: <a href=\"tg://user?id={sender.id}\">{sender_name}</a>{uname_part}\n"
+        f"🆔 الآيدي: <code>{sender.id}</code>\n"
+        f"💬 الرسالة: <code>{msg_preview}</code>\n"
+        f"📢 غير مشترك في: {ch_list}"
+    )
+    tasks.append(asyncio.to_thread(_dm_owner, user_id, owner_notice))
     await asyncio.gather(*tasks)
     return True
 
@@ -3627,7 +3720,7 @@ def start_cmd(message):
         # المستخدم الجديد لازم يشترك في القنوات الأول، وبعدها بس بياخد الفترة التجريبية
         if not check_sub(user_id):
             send_typing_action(user_id)
-            bot.send_message(user_id, "<b>عليك الاشتراك في قنوات البوت لتتمكن من استخدام البوت</b> <tg-emoji emoji-id='5965058779224479098'>👋</tg-emoji>", parse_mode=None, reply_markup=force_sub_keyboard())
+            bot.send_message(user_id, "<b>عليك الاشتراك في قنوات البوت لتتمكن من استخدام البوت</b> <tg-emoji emoji-id='5965058779224479098'>👋</tg-emoji>", parse_mode=None, reply_markup=force_sub_keyboard(user_id))
             return
         onboard_kind = onboard_new_user(user_id)
         user = get_user(user_id)
@@ -3659,7 +3752,7 @@ def start_cmd(message):
 
     if not check_sub(user_id):
         send_typing_action(user_id)
-        bot.send_message(user_id, "<b>عليك الاشتراك في قنوات البوت لتتمكن من استخدام البوت</b> <tg-emoji emoji-id='5965058779224479098'>👋</tg-emoji>", parse_mode=None, reply_markup=force_sub_keyboard())
+        bot.send_message(user_id, "<b>عليك الاشتراك في قنوات البوت لتتمكن من استخدام البوت</b> <tg-emoji emoji-id='5965058779224479098'>👋</tg-emoji>", parse_mode=None, reply_markup=force_sub_keyboard(user_id))
         return
 
     user_name = message.from_user.first_name
@@ -5286,7 +5379,7 @@ def ui_reply_button(message):
             return
         if not check_sub(user_id):
             bot.send_message(user_id, "<b>عليك الاشتراك في قنوات البوت لتتمكن من استخدام البوت</b> <tg-emoji emoji-id='5965058779224479098'>👋</tg-emoji>",
-                             parse_mode=None, reply_markup=force_sub_keyboard())
+                             parse_mode=None, reply_markup=force_sub_keyboard(user_id))
             return
         _switch_reply_keyboard(user_id, MENU_BUTTON)
         m = send_with_effect(user_id, welcome_menu_text(message.from_user.first_name), reply_markup=main_menu())
@@ -5386,6 +5479,110 @@ def _handle_unrestrict_callback(call):
                                      reply_markup=None, business_connection_id=cid)
     except Exception:
         pass
+
+
+def _handle_my_replies_callback(call):
+    """معالجة أزرار (ردودي) والرجوع: متاحة لصاحب الحساب والعميل"""
+    data = call.data
+    msg = getattr(call, "message", None)
+    if not msg:
+        bot.answer_callback_query(call.id)
+        return
+    chat_id = msg.chat.id
+    msg_id = msg.message_id
+    try:
+        parts = data.split("_")
+        if data.startswith("ar_back_"):
+            owner_id = int(parts[2])
+            slot = int(parts[3])
+            cid = biz_conn.get(owner_id)
+            rows_ar = _db_fetchall(
+                "SELECT id, keyword FROM auto_replies WHERE user_id=? AND acc_num=? AND is_active=1 ORDER BY id ASC",
+                (owner_id, slot)
+            )
+            bot.answer_callback_query(call.id)
+            if not rows_ar:
+                txt = "<blockquote>لا توجد ردود تلقائية مضافة حالياً.</blockquote>"
+                rm = None
+            else:
+                txt = "<blockquote><b>اختر من الردود التالية:</b></blockquote>"
+                kb = [[{"text": kw, "callback_data": f"ar_pick_{owner_id}_{slot}_{rid}", "style": "primary"}]
+                      for rid, kw in rows_ar if kw]
+                rm = {"inline_keyboard": kb}
+            payload = {"chat_id": chat_id, "message_id": msg_id, "text": txt, "parse_mode": "HTML"}
+            if cid:
+                payload["business_connection_id"] = cid
+            if rm:
+                payload["reply_markup"] = rm
+            r = _tg_api("editMessageText", payload)
+            if not r.get("ok"):
+                if cid:
+                    _tg_api("deleteBusinessMessages", {"business_connection_id": cid, "message_ids": [msg_id]})
+                send_p = {"chat_id": chat_id, "text": txt, "parse_mode": "HTML"}
+                if cid:
+                    send_p["business_connection_id"] = cid
+                if rm:
+                    send_p["reply_markup"] = rm
+                _tg_api("sendMessage", send_p)
+            return
+
+        if data.startswith("ar_pick_"):
+            owner_id = int(parts[2])
+            slot = int(parts[3])
+            rid = int(parts[4])
+            cid = biz_conn.get(owner_id)
+            rows = _db_fetchall(
+                "SELECT keyword, reply_text, media_id, media_type, btn_text, btn_url, btn_style "
+                "FROM auto_replies WHERE id=? AND user_id=? AND acc_num=? AND is_active=1",
+                (rid, owner_id, slot)
+            )
+            if not rows:
+                bot.answer_callback_query(call.id, "هذا الرد غير متاح حالياً", show_alert=True)
+                return
+            keyword, reply_text, media_id, media_type, btn_text, btn_url, btn_style = rows[0]
+            bot.answer_callback_query(call.id)
+            kb = []
+            if btn_text and btn_url:
+                kb.append([{"text": btn_text, "url": btn_url, "style": btn_style or "primary"}])
+            kb.append([{"text": "رجوع", "callback_data": f"ar_back_{owner_id}_{slot}", "style": "danger"}])
+            rm = {"inline_keyboard": kb}
+
+            if media_type == "text" or not media_id:
+                txt = reply_text or f"<b>{html.escape(keyword)}</b>"
+                payload = {"chat_id": chat_id, "message_id": msg_id, "text": txt, "parse_mode": "HTML", "reply_markup": rm}
+                if cid:
+                    payload["business_connection_id"] = cid
+                r = _tg_api("editMessageText", payload)
+                if not r.get("ok"):
+                    payload.pop("parse_mode", None)
+                    _tg_api("editMessageText", payload)
+            else:
+                if cid:
+                    _tg_api("deleteBusinessMessages", {"business_connection_id": cid, "message_ids": [msg_id]})
+                mk_rows = []
+                if btn_text and btn_url:
+                    mk_rows.append([{"text": btn_text, "url": btn_url, "style": btn_style or "primary"}])
+                mk_rows.append([{"text": "رجوع", "cb": f"ar_back_{owner_id}_{slot}", "style": "danger"}])
+                mk = build_inline_markup(mk_rows)
+                sender_fn = {
+                    "photo": bot.send_photo,
+                    "video": bot.send_video,
+                    "voice": bot.send_voice,
+                    "document": bot.send_document,
+                }.get(media_type)
+                if sender_fn:
+                    kw_args = {"caption": reply_text or None, "parse_mode": "HTML" if reply_text else None, "reply_markup": mk}
+                    if cid:
+                        kw_args["business_connection_id"] = cid
+                    m_sent = sender_fn(chat_id, media_id, **kw_args)
+                    if cid:
+                        _biz_log_sent(cid, m_sent)
+    except Exception as e:
+        print(f"⚠️ خطأ في أزرار ردودي: {e}")
+        try:
+            bot.answer_callback_query(call.id)
+        except Exception:
+            pass
 
 
 # ---------------- كل زرار في القايمة الرئيسية بيفتح قسمه لوحده (بتعديل نفس الرسالة) ----------------
@@ -6396,6 +6593,9 @@ def _handle_callbacks_inner(call):
     if data.startswith("unr_"):
         _handle_unrestrict_callback(call)
         return
+    if data.startswith(("ar_pick_", "ar_back_")):
+        _handle_my_replies_callback(call)
+        return
     if data.startswith(("gm_", "xo_", "nd_", "rp_", "qa_", "qn_")):
         # ألعاب الشات: الطرفين بيضغطوا (مش لازم يكونوا مستخدمين للبوت)
         _handle_game_callback(call)
@@ -6564,6 +6764,10 @@ def _handle_callbacks_inner(call):
                     except Exception:
                         pass
             else:
+                try:
+                    bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=force_sub_keyboard(user_id))
+                except Exception:
+                    pass
                 bot.answer_callback_query(call.id, "<b>اشترك اولاً في جميع القنوات لتتمكن من استخدام البوت</b>", show_alert=True)
 
         elif data.startswith("menu_page_info_"):
@@ -8436,9 +8640,44 @@ def _handle_callbacks_inner(call):
 
         elif data == "remove_force_ch":
             user_states[user_id] = {"step": "removing_channel"}
-
+            conn = get_db()
+            c = conn.cursor()
+            c.execute("SELECT id, username FROM channels")
+            ch_rows = c.fetchall()
+            conn.close()
+            markup = types.InlineKeyboardMarkup(row_width=1)
+            for ch_id, ch_uname in ch_rows:
+                if ch_uname:
+                    label = str(ch_uname).strip()[:40]
+                    markup.add(types.InlineKeyboardButton(text=f"🗑 {label}", callback_data=f"del_fch_{ch_id}", style="danger"))
+            markup.add(types.InlineKeyboardButton(text="رجوع", callback_data="admin_forcesub", style="danger", icon_custom_emoji_id='5877536313623711363'))
             send_typing_action(user_id)
-            bot.edit_message_text("<b>ارسل يوزر القناة للحذف</b> <tg-emoji emoji-id='5965558107827345961'>👋</tg-emoji>", call.message.chat.id, call.message.message_id, reply_markup=admin_back_button(), parse_mode=None)
+            bot.edit_message_text("<b>ارسل يوزر القناة للحذف أو اضغط على القناة من الأزرار:</b> <tg-emoji emoji-id='5965558107827345961'>👋</tg-emoji>", call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode=None)
+
+        elif data.startswith("del_fch_"):
+            try:
+                ch_id = int(data.split("_")[-1])
+            except Exception:
+                bot.answer_callback_query(call.id, "معرف غير صالح", show_alert=True)
+                return
+            conn = get_db()
+            c = conn.cursor()
+            c.execute("DELETE FROM channels WHERE id = ?", (ch_id,))
+            deleted = c.rowcount
+            conn.commit()
+            c.execute("SELECT id, username FROM channels")
+            ch_rows = c.fetchall()
+            conn.close()
+            user_states[user_id] = None
+            bot.answer_callback_query(call.id, "✅ تم حذف القناة بنجاح" if deleted > 0 else "⚠️ القناة غير موجودة", show_alert=True)
+            markup = types.InlineKeyboardMarkup(row_width=1)
+            for r_id, ch_uname in ch_rows:
+                if ch_uname:
+                    markup.add(types.InlineKeyboardButton(text=f"🗑 {str(ch_uname).strip()[:40]}", callback_data=f"del_fch_{r_id}", style="danger"))
+            markup.add(types.InlineKeyboardButton(text="رجوع", callback_data="admin_forcesub", style="danger", icon_custom_emoji_id='5877536313623711363'))
+            send_typing_action(user_id)
+            txt_after = "<b>ارسل يوزر القناة للحذف أو اضغط على القناة من الأزرار:</b>" if ch_rows else "<b>لا توجد قنوات مضافة حالياً.</b>"
+            bot.edit_message_text(txt_after, call.message.chat.id, call.message.message_id, reply_markup=markup, parse_mode=None)
 
         elif data in ["admin_activate_user", "set_sub_free", "set_sub_paid"]:
             sub_type = "paid"
@@ -9115,13 +9354,34 @@ def handle_messages(message):
                 send_typing_action(user_id)
                 bot.reply_to(message, "الاسم مطلوب")
                 return
+            ch_clean = ch
+            if "|" not in ch_clean and "t.me/" in ch_clean:
+                ch_clean = ch_clean.split("t.me/")[-1].strip("/")
+            ch_no_at = ch_clean.lstrip("@").lower()
+            candidates = {ch.lower(), ch_clean.lower(), ch_no_at, f"@{ch_no_at}"}
             conn = get_db()
             c = conn.cursor()
-            c.execute("DELETE FROM channels WHERE username = ?", (ch,))
+            c.execute("SELECT id, username FROM channels")
+            all_rows = c.fetchall()
+            matched_ids = []
+            for r_id, r_uname in all_rows:
+                val = str(r_uname or "").strip()
+                val_low = val.lower()
+                val_head = val.split("|")[0].strip().lower()
+                if (val_low in candidates or val_head in candidates
+                        or val_low.lstrip("@") == ch_no_at or val_head.lstrip("@") == ch_no_at):
+                    matched_ids.append(r_id)
+            deleted = 0
+            for m_id in matched_ids:
+                c.execute("DELETE FROM channels WHERE id = ?", (m_id,))
+                deleted += c.rowcount
             conn.commit()
             conn.close()
             send_typing_action(user_id)
-            bot.reply_to(message, f" تم حذف القناة بنجاح {ch}")
+            if deleted > 0:
+                bot.reply_to(message, f"✅ تم حذف القناة بنجاح {html.escape(ch)}")
+            else:
+                bot.reply_to(message, f"⚠️ القناة غير موجودة في الاشتراك الإجباري: {html.escape(ch)}")
             user_states[user_id] = None
             return
 
@@ -11026,6 +11286,10 @@ def _parse_owner_command(text):
         return ("fsub_unexempt", None)
     if cmd in ("تفريغ", "فرغ", "فرغها"):
         return ("transcribe", None)
+    if cmd in ("استخراج", "استخراج الصوت", "استخرج"):
+        return ("extract_audio", None)
+    if cmd in ("ردودي", "الردود", "ردودى"):
+        return ("my_replies", None)
     if cmd in ("انتحال", "انتحل"):
         return ("imp", None)
     if cmd in ("رجوع", "ارجع", "رجوع الاسم"):
@@ -11551,6 +11815,126 @@ TRANSCRIBE_SYSTEM = ("انت أداة تفريغ صوتي. فرّغ الكلام
 TRANSCRIBE_WAIT_TEXT = "جار تفريغ الرسالة الصوتية"
 
 
+OCR_SYSTEM = ("أنت أداة استخراج نصوص من الصور (OCR). استخرج كل النصوص المكتوبة في الصورة حرفياً وبنفس لغتها وترتيبها، "
+              "من غير أي مقدمة أو شرح أو تعليق أو ترجمة. لو مفيش أي نص واضح في الصورة اكتب بس: (لا يوجد نص واضح في الصورة).")
+
+
+def ocr_image_in_chat(owner_id, cid, chat_id, reply_to_id, file_id, mime):
+    """ينزل الصورة ويستخرج النص بـ Gemini ويبعت النص في نفس الشات (ريبلاي على الصورة)"""
+    ph_id = None
+    ph = {"chat_id": chat_id, "text": "جار استخراج النص من الصورة...", "business_connection_id": cid,
+          "reply_parameters": {"message_id": reply_to_id}}
+    r0 = _tg_api("sendMessage", ph)
+    if r0.get("ok"):
+        ph_id = r0["result"]["message_id"]
+        try:
+            _chat_log_add(cid, chat_id, ph_id, 1)
+        except Exception:
+            pass
+
+    def _drop_placeholder():
+        if ph_id:
+            _tg_api("deleteBusinessMessages", {"business_connection_id": cid, "message_ids": [ph_id]})
+
+    data = _download_tg_file(file_id, timeout=60)
+    if not data:
+        _dm_owner(owner_id, "⚠️ مقدرتش أحمّل الصورة (ممكن تكون كبيرة اكتر من 20 ميجا).")
+        _drop_placeholder()
+        return
+    try:
+        import base64
+        contents = [{"role": "user", "parts": [
+            {"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}},
+            {"text": "استخرج كل النصوص الموجودة في الصورة دي."}]}]
+        result = gemini_generate(GEMINI_API_KEY_CHAT or GEMINI_API_KEY_BOT, contents, OCR_SYSTEM)
+    except Exception as e:
+        print(f"⚠️ Gemini (تفريغ الصورة): {e}")
+        _dm_owner(owner_id, f"⚠️ فشل استخراج النص من الصورة: {str(e)[:200]}")
+        _drop_placeholder()
+        return
+
+    chunks = _split_text(result.strip() or "(لا يوجد نص واضح في الصورة)")
+    for i, chunk in enumerate(chunks):
+        body = f"<blockquote>{html.escape(chunk)}</blockquote>"
+        if i == 0 and ph_id:
+            r = _tg_api("editMessageText", {"business_connection_id": cid, "chat_id": chat_id, "message_id": ph_id,
+                                            "text": body, "parse_mode": "HTML"})
+            if r.get("ok"):
+                continue
+        payload = {"chat_id": chat_id, "text": body, "parse_mode": "HTML", "business_connection_id": cid}
+        if i == 0:
+            payload["reply_parameters"] = {"message_id": reply_to_id}
+        r = _tg_api("sendMessage", payload)
+        if r.get("ok"):
+            try:
+                _chat_log_add(cid, chat_id, r["result"]["message_id"], 1)
+            except Exception:
+                pass
+
+
+def extract_audio_in_chat(owner_id, cid, chat_id, reply_to_id, file_id):
+    """ينزل الفيديو ويستخرج الصوت منه عبر ffmpeg ويبعته كملف صوتي في نفس الشات"""
+    import tempfile
+    import subprocess
+    ph_id = None
+    ph = {"chat_id": chat_id, "text": "جار استخراج الصوت من الفيديو...", "business_connection_id": cid,
+          "reply_parameters": {"message_id": reply_to_id}}
+    r0 = _tg_api("sendMessage", ph)
+    if r0.get("ok"):
+        ph_id = r0["result"]["message_id"]
+        try:
+            _chat_log_add(cid, chat_id, ph_id, 1)
+        except Exception:
+            pass
+
+    def _drop_placeholder():
+        if ph_id:
+            _tg_api("deleteBusinessMessages", {"business_connection_id": cid, "message_ids": [ph_id]})
+
+    data = _download_tg_file(file_id, timeout=90)
+    if not data:
+        _dm_owner(owner_id, "⚠️ مقدرتش أحمّل الفيديو (ممكن يكون أكبر من 20 ميجا).")
+        _drop_placeholder()
+        return
+
+    in_path = None
+    out_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tf_in:
+            tf_in.write(data)
+            in_path = tf_in.name
+        out_path = in_path + ".mp3"
+        proc = subprocess.run(
+            ["ffmpeg", "-y", "-i", in_path, "-vn", "-acodec", "libmp3lame", "-q:a", "2", out_path],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120
+        )
+        if proc.returncode != 0 or not os.path.exists(out_path) or os.path.getsize(out_path) == 0:
+            err = proc.stderr.decode(errors="ignore")[-200:]
+            _dm_owner(owner_id, f"⚠️ فشل استخراج الصوت من الفيديو: {html.escape(err)}")
+            _drop_placeholder()
+            return
+
+        _drop_placeholder()
+        with open(out_path, "rb") as af:
+            m_sent = bot.send_audio(
+                chat_id, af, title="Audio",
+                business_connection_id=cid,
+                reply_to_message_id=reply_to_id
+            )
+        _biz_log_sent(cid, m_sent)
+    except Exception as e:
+        print(f"⚠️ خطأ في استخراج الصوت: {e}")
+        _dm_owner(owner_id, f"⚠️ فشل استخراج الصوت من الفيديو: {html.escape(str(e)[:200])}")
+        _drop_placeholder()
+    finally:
+        for p in (in_path, out_path):
+            if p and os.path.exists(p):
+                try:
+                    os.remove(p)
+                except Exception:
+                    pass
+
+
 def transcribe_voice_in_chat(owner_id, cid, chat_id, reply_to_id, file_id, mime):
     """بينزل الصوتية ويفرّغها بـ Gemini ويبعت النص في نفس الشات جوه اقتباس (ريبلاي على الصوتية)"""
     ph_id = None
@@ -11839,13 +12223,64 @@ async def _owner_command(cl, bm, message, cid, owner_id, slot, text):
                 if getattr(rm, _t, None):
                     media = (_t, getattr(rm, _t))
                     break
+            if not media and getattr(rm, "photo", None):
+                media = ("photo", rm.photo[-1])
+            if not media and getattr(rm, "document", None):
+                _doc = rm.document
+                _dmime = str(getattr(_doc, "mime_type", "") or "")
+                if _dmime.startswith("image/"):
+                    media = ("image_doc", _doc)
         if not media:
-            return False               # من غير ريبلاي على رسالة صوتية = رسالة عادية
+            return False               # من غير ريبلاي على صوتية أو صورة = رسالة عادية
         _t, _v = media
+        if _t in ("photo", "image_doc"):
+            mime = getattr(_v, "mime_type", None) or "image/jpeg"
+            await del_cmd()
+            asyncio.create_task(asyncio.to_thread(ocr_image_in_chat, owner_id, cid, chat_id_,
+                                                  rm.message_id, _v.file_id, mime))
+            return True
         mime = getattr(_v, "mime_type", None) or ("video/mp4" if _t == "video_note" else "audio/ogg")
         await del_cmd()
         asyncio.create_task(asyncio.to_thread(transcribe_voice_in_chat, owner_id, cid, chat_id_,
                                               rm.message_id, _v.file_id, mime))
+        return True
+
+    if kind == "extract_audio":
+        rm = getattr(message, "reply_to_message", None)
+        vid_file_id = None
+        if rm:
+            for _t in ("video", "video_note", "animation"):
+                _v = getattr(rm, _t, None)
+                if _v:
+                    vid_file_id = _v.file_id
+                    break
+            if not vid_file_id and getattr(rm, "document", None):
+                _doc = rm.document
+                if str(getattr(_doc, "mime_type", "") or "").startswith("video/"):
+                    vid_file_id = _doc.file_id
+        if not vid_file_id:
+            return False
+        await del_cmd()
+        asyncio.create_task(asyncio.to_thread(extract_audio_in_chat, owner_id, cid, chat_id_,
+                                              rm.message_id, vid_file_id))
+        return True
+
+    if kind == "my_replies":
+        if getattr(message, "reply_to_message", None):
+            return False
+        rows_ar = _db_fetchall(
+            "SELECT id, keyword FROM auto_replies WHERE user_id=? AND acc_num=? AND is_active=1 ORDER BY id ASC",
+            (owner_id, slot)
+        )
+        await del_cmd()
+        if not rows_ar:
+            await _send_rows(cl, chat_id_, "<blockquote>لا توجد ردود تلقائية مضافة حالياً.</blockquote>", None)
+            return True
+        btn_rows = [
+            [{"text": kw, "cb": f"ar_pick_{owner_id}_{slot}_{rid}", "style": "primary"}]
+            for rid, kw in rows_ar if kw
+        ]
+        await _send_rows(cl, chat_id_, "<blockquote><b>اختر من الردود التالية:</b></blockquote>", btn_rows)
         return True
 
     if kind == "time":
@@ -11913,6 +12348,42 @@ def _biz_resolve_owner(cid):
     biz_conn[uid] = cid
     _biz_save()
     return uid
+
+
+async def _send_auto_reply(cl, bm, cid, chat_id, ar_row):
+    keyword, reply_text, media_id, media_type, btn_text, btn_url, btn_style = ar_row
+    buttons = [[{"text": btn_text, "url": btn_url, "style": btn_style or "primary"}]] if (btn_text and btn_url) else None
+    if media_type == "text" and reply_text:
+        try:
+            await bm.delete()
+        except Exception:
+            pass
+        if buttons:
+            await deliver_reply(cl, chat_id, "رد تلقائي", reply_text, buttons)
+        else:
+            await cl.send_plain(chat_id, reply_text)
+    elif media_id:
+        try:
+            await bm.delete()
+        except Exception:
+            pass
+        mk = build_inline_markup(buttons) if buttons else None
+        sender_fn = {
+            "photo": bot.send_photo,
+            "video": bot.send_video,
+            "voice": bot.send_voice,
+            "document": bot.send_document,
+        }.get(media_type)
+        if sender_fn:
+            try:
+                m_sent = await asyncio.to_thread(
+                    lambda: sender_fn(chat_id, media_id, caption=reply_text or None,
+                                      parse_mode="HTML" if reply_text else None,
+                                      reply_markup=mk, business_connection_id=cid)
+                )
+                _biz_log_sent(cid, m_sent)
+            except Exception as e_ar:
+                print(f"⚠️ فشل إرسال رد وسائط: {e_ar}")
 
 
 async def _biz_process(message):
@@ -12017,6 +12488,19 @@ async def _biz_process(message):
 
             if await _owner_command(cl, bm, message, cid, owner_id, slot, text):
                 return
+
+            # الرد التلقائي لصاحب الحساب فقط لو الكلمة متبوعة بنقطة (.) مثل: اسعار.
+            if text and text.endswith(".") and len(text) > 1:
+                _kw_query = text[:-1].strip()
+                if _kw_query:
+                    _ar_rows = _db_fetchall(
+                        "SELECT keyword, reply_text, media_id, media_type, btn_text, btn_url, btn_style FROM auto_replies "
+                        "WHERE user_id=? AND acc_num=? AND is_active=1", (owner_id, slot)
+                    )
+                    for _ar_row in _ar_rows:
+                        if normalize_ar(_ar_row[0]) == normalize_ar(_kw_query):
+                            await _send_auto_reply(cl, bm, cid, message.chat.id, _ar_row)
+                            return
 
             # المالك رد بنفسه على العميل -> امسح آخر رسالة رد أوفلاين لو موجودة
             _old_cl = _last_clishe_msg.pop((cid, message.chat.id), None)
@@ -12168,40 +12652,9 @@ async def _biz_process(message):
         # ردود الكلمات المفتاحية
         rows = _db_fetchall("SELECT keyword, reply_text, media_id, media_type, btn_text, btn_url, btn_style FROM auto_replies "
                             "WHERE user_id=? AND acc_num=? AND is_active=1", (owner_id, slot))
-        for keyword, reply_text, media_id, media_type, btn_text, btn_url, btn_style in rows:
-            if normalize_ar(keyword) == normalize_ar(text):   # الرسالة لازم تبقى الكلمة بس
-                buttons = [[{"text": btn_text, "url": btn_url, "style": btn_style or "primary"}]] if (btn_text and btn_url) else None
-                if media_type == "text" and reply_text:
-                    try:
-                        await bm.delete()
-                    except Exception:
-                        pass
-                    if buttons:
-                        await deliver_reply(cl, message.chat.id, "رد تلقائي", reply_text, buttons)
-                    else:
-                        await cl.send_plain(message.chat.id, reply_text)
-                elif media_id:
-                    try:
-                        await bm.delete()
-                    except Exception:
-                        pass
-                    mk = build_inline_markup(buttons) if buttons else None
-                    sender_fn = {
-                        "photo": bot.send_photo,
-                        "video": bot.send_video,
-                        "voice": bot.send_voice,
-                        "document": bot.send_document,
-                    }.get(media_type)
-                    if sender_fn:
-                        try:
-                            m_sent = await asyncio.to_thread(
-                                lambda: sender_fn(message.chat.id, media_id, caption=reply_text or None,
-                                                  parse_mode="HTML" if reply_text else None,
-                                                  reply_markup=mk, business_connection_id=cid)
-                            )
-                            _biz_log_sent(cid, m_sent)
-                        except Exception as e_ar:
-                            print(f"⚠️ فشل إرسال رد وسائط: {e_ar}")
+        for _ar_row in rows:
+            if normalize_ar(_ar_row[0]) == normalize_ar(text):   # الرسالة لازم تبقى الكلمة بس
+                await _send_auto_reply(cl, bm, cid, message.chat.id, _ar_row)
                 return
 
         # الكليشة العادية
