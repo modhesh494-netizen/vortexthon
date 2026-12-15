@@ -210,10 +210,10 @@ def _load_dotenv_file():
 _load_dotenv_file()
 
 # ========== إعدادات البوت (تُقرأ من .env / متغيرات البيئة) ==========
-_API_ID_RAW = os.environ.get("API_ID", "38875655").strip()
+_API_ID_RAW = os.environ.get("API_ID", "").strip()
 API_ID = int(_API_ID_RAW) if _API_ID_RAW.isdigit() else 0
-API_HASH = os.environ.get("API_HASH", "a9da3533e82b84e93823d047b5bcabb7").strip()
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "8344538675:AAFKGVKPoe82W9C2HpbfCB6bTE-B75B-ygw").strip()
+API_HASH = os.environ.get("API_HASH", "").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 if not API_ID or not API_HASH or not BOT_TOKEN:
     raise RuntimeError("❌ تأكد من وجود ملف .env أو Env.sh وتحديد API_ID و API_HASH و BOT_TOKEN بداخله.")
 
@@ -222,7 +222,7 @@ OWNER_ID = int(_OWNER_RAW) if _OWNER_RAW.isdigit() else 0
 SOURCE_CHANNEL_URL = os.environ.get("SOURCE_CHANNEL_URL", "https://t.me/vrtx2_bot").strip()
 DEVELOPER_URL = os.environ.get("DEVELOPER_URL", f"tg://openmessage?user_id={OWNER_ID}" if OWNER_ID else "https://t.me/vrtx2_bot").strip()
 DEVELOPER_URL2 = os.environ.get("DEVELOPER_URL2", "").strip() or DEVELOPER_URL
-BOT_USERNAME = os.environ.get("BOT_USERNAME", "@Wosted_ai").strip()
+BOT_USERNAME = os.environ.get("BOT_USERNAME", "").strip()
 
 # ========== الذكاء الاصطناعي (Gemini) ==========
 GEMINI_API_KEY_BOT = os.environ.get("GEMINI_API_KEY_BOT", "").strip()
