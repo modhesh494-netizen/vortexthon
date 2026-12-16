@@ -227,9 +227,9 @@ BOT_USERNAME = os.environ.get("BOT_USERNAME", "").strip()
 # ========== الذكاء الاصطناعي (Gemini) ==========
 GEMINI_API_KEY_BOT = os.environ.get("GEMINI_API_KEY_BOT", "").strip()
 GEMINI_API_KEY_CHAT = os.environ.get("GEMINI_API_KEY_CHAT", "").strip() or GEMINI_API_KEY_BOT
-GEMINI_MODEL = "gemini-2.5-flash-lite"   # أسرع موديل إنتاجي مستقر
+GEMINI_MODEL = "gemini-3.8-flash"   # الموديل الأحدث الموصى به من Gemini API
 # لو الموديل الأساسي مزحوم (503) أو مش متاح، البوت بيجرب اللي بعده بالترتيب
-GEMINI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
+GEMINI_FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 GEMINI_TIMEOUT = 15         # مهلة سريعة لكل محاولة
 
 # ========== الدفع (بوابة sha7nawy - فودافون كاش) ==========
@@ -5124,7 +5124,7 @@ def gemini_generate(api_key, contents, system):
     last_err = None
     for model in models:
         gen_cfg = {"temperature": 0.7, "maxOutputTokens": 1200}
-        if "2.5" in model:
+        if "2.5" in model or "3." in model:
             gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
         for attempt in range(2):
             payload = {
