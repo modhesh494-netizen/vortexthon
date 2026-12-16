@@ -227,10 +227,10 @@ BOT_USERNAME = os.environ.get("BOT_USERNAME", "").strip()
 # ========== الذكاء الاصطناعي (Gemini) ==========
 GEMINI_API_KEY_BOT = os.environ.get("GEMINI_API_KEY_BOT", "").strip()
 GEMINI_API_KEY_CHAT = os.environ.get("GEMINI_API_KEY_CHAT", "").strip() or GEMINI_API_KEY_BOT
-GEMINI_MODEL = "gemini-3.6-flash"   # مستقر وأحدث من 3.5 ومش مزحوم زي 3.8
+GEMINI_MODEL = "gemini-2.5-flash-lite"   # أسرع موديل إنتاجي مستقر
 # لو الموديل الأساسي مزحوم (503) أو مش متاح، البوت بيجرب اللي بعده بالترتيب
-GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]
-GEMINI_TIMEOUT = 40         # ثواني لكل محاولة
+GEMINI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
+GEMINI_TIMEOUT = 15         # مهلة سريعة لكل محاولة
 
 # ========== الدفع (بوابة sha7nawy - فودافون كاش) ==========
 PAYMENT_PUBLIC_KEY = os.environ.get("PAYMENT_PUBLIC_KEY", "").strip()
@@ -560,7 +560,7 @@ async def download_tiktok_video(url, chat_id):
 
 
 # ترتيب محاولات تحميل يوتيوب: نجرب عملاء بدون كوكيز الأول (android_vr/ios بيتأثروا سلباً بالكوكيز)، ثم عملاء بالكوكيز، ثم الافتراضي
-_YT_NO_COOKIE_CLIENTS = [["android_vr"], ["ios"], ["tv_embedded"], ["mediaconnect"], ["web_safari"], ["mweb"]]
+_YT_NO_COOKIE_CLIENTS = [["android_vr"], ["ios"], ["tv_embedded"], ["tv_simply"], ["mediaconnect"], ["web_safari"], ["mweb"]]
 _YT_COOKIE_CLIENTS = [["tv"], ["web_safari"], ["mweb"], ["web"], None]
 _ANSI_RE = re.compile(r"\x1b?\[[0-9;]*m")
 
@@ -691,15 +691,21 @@ def _yt_cookies_path():
 
 
 def _yt_download_via_cobalt(url):
-    """بديل مجاني للاستضافات عبر Cobalt/Piped API لما سيرفر الاستضافة يتحظر من يوتيوب"""
+    """بديل للاستضافات عبر Cobalt API لما سيرفر الاستضافة يتحظر من يوتيوب"""
     vid = extract_youtube_id(url) or uuid.uuid4().hex[:8]
-    for api_url in ("https://api.cobalt.tools/", "https://co.wuk.sh/api/json"):
+    custom_url = os.environ.get("COBALT_API_URL", "").strip()
+    cobalt_key = os.environ.get("COBALT_API_KEY", "").strip()
+    urls = [u for u in (custom_url, "https://api.cobalt.tools/") if u]
+    hdrs = {"Accept": "application/json", "Content-Type": "application/json", "User-Agent": _BROWSER_UA}
+    if cobalt_key:
+        hdrs["Authorization"] = f"Api-Key {cobalt_key}"
+    for api_url in urls:
         try:
             r = requests.post(
                 api_url,
-                headers={"Accept": "application/json", "Content-Type": "application/json", "User-Agent": _BROWSER_UA},
-                json={"url": url, "vQuality": "720", "filenamePattern": "basic"},
-                timeout=25,
+                headers=hdrs,
+                json={"url": url, "videoQuality": "720", "filenameStyle": "basic"},
+                timeout=20,
             )
             if r.status_code != 200:
                 continue
@@ -751,8 +757,14 @@ async def download_youtube_video(url, chat_id=None):
             opts['ffmpeg_location'] = ff
         if proxy:
             opts['proxy'] = proxy
+        po_token = os.environ.get("YOUTUBE_PO_TOKEN", "").strip()
         if clients:
-            opts['extractor_args'] = {'youtube': {'player_client': clients}}
+            yt_args = {'player_client': clients}
+            if po_token:
+                yt_args['po_token'] = [po_token]
+            opts['extractor_args'] = {'youtube': yt_args}
+        elif po_token:
+            opts['extractor_args'] = {'youtube': {'po_token': [po_token]}}
         if use_cookies and cookies and os.path.exists(cookies):
             opts['cookiefile'] = cookies
         try:
@@ -776,7 +788,10 @@ async def download_youtube_video(url, chat_id=None):
             return await asyncio.to_thread(_yt_download_via_api, url)
         except Exception as e2:
             last_err = Exception(f"{_ANSI_RE.sub('', str(last_err)).strip()} | API: {e2}")
-    msg = re.sub(r"https?://\S+", "[URL]", _ANSI_RE.sub("", str(last_err)).strip())
+    raw_msg = _ANSI_RE.sub("", str(last_err)).strip()
+    if "not a bot" in raw_msg.lower() and not cookies and not proxy:
+        raise Exception("YouTube حظر IP الاستضافة (تأكيد روبوت). الحل: ضيف YOUTUBE_COOKIES_B64 أو YOUTUBE_PROXY في ملف .env")
+    msg = re.sub(r"https?://\S+", "[URL]", raw_msg)
     raise Exception(f"فشل تحميل فيديو YouTube: {msg}")
 
 
@@ -1353,6 +1368,20 @@ def init_db():
         admin_id INTEGER, action TEXT, target TEXT, extra TEXT, ts TEXT
     )""")
 
+    c.execute("""CREATE TABLE IF NOT EXISTS sub_sources (
+        user_id INTEGER PRIMARY KEY,
+        source_type TEXT,
+        duration_text TEXT,
+        granted_by_id INTEGER,
+        granted_by_role TEXT,
+        extra TEXT,
+        granted_at TEXT
+    )""")
+    c.execute("PRAGMA table_info(promo_codes)")
+    pc_cols = {r[1] for r in c.fetchall()}
+    if "created_by" not in pc_cols:
+        c.execute("ALTER TABLE promo_codes ADD COLUMN created_by INTEGER")
+
     # حد رسائل الذكاء الاصطناعي للمستخدم المجاني: 5 رسائل في اليوم
     c.execute("""CREATE TABLE IF NOT EXISTS ai_daily_usage (
         user_id INTEGER NOT NULL,
@@ -1654,11 +1683,16 @@ def redeem_promo(user_id, code):
     conn = get_db()
     try:
         c = conn.cursor()
-        c.execute("SELECT days FROM promo_codes WHERE code = ?", (code,))
+        c.execute("SELECT days, created_by FROM promo_codes WHERE code = ?", (code,))
         row = c.fetchone()
         if not row:
             return None
-        days = row[0]
+        days, created_by = row[0], row[1]
+        if not created_by:
+            c.execute("SELECT admin_id FROM admin_activity WHERE action='promo' AND target=? ORDER BY id DESC LIMIT 1", (code,))
+            act = c.fetchone()
+            if act:
+                created_by = act[0]
         # الزيادة بشرط (used < max_uses) عشان ماحدش يستهلك الكود زيادة لو ضغطوا مع بعض
         c.execute("UPDATE promo_codes SET used = used + 1 WHERE code = ? AND used < max_uses", (code,))
         if c.rowcount == 0:
@@ -1669,6 +1703,8 @@ def redeem_promo(user_id, code):
         conn.close()
 
     add_paid_subscription(user_id, days=days)
+    role = "owner" if created_by == OWNER_ID else ("admin" if created_by else "system")
+    record_sub_source(user_id, "promo_code", f"{days} يوم", created_by, role, extra=code)
     return days
 
 
@@ -1690,6 +1726,7 @@ def onboard_new_user(user_id):
     referrer_id = pending_referrals.pop(user_id, None)
     if referrer_id and referrer_id != user_id:
         add_paid_subscription(user_id, days=1)
+        record_sub_source(user_id, "referral", "1 يوم", referrer_id, "system")
         add_paid_subscription(referrer_id, days=1)
         add_referral(referrer_id, user_id)
         referrer = get_user(referrer_id)
@@ -1703,6 +1740,7 @@ def onboard_new_user(user_id):
         return "referral"
 
     add_paid_subscription(user_id, days=0, hours=24)
+    record_sub_source(user_id, "trial", "24 ساعة", None, "system")
     return "trial"
 
 
@@ -1871,6 +1909,214 @@ def admin_stats_text(admin_id, name, username):
         text += "📌 قنوات الاشتراك الاجباري: مفيش\n"
     text += "\n<i>الاحصائيات بتتسجل من وقت التحديث ده.</i>"
     return text
+
+
+
+_USER_DISPLAY_CACHE = {}
+
+
+def record_sub_source(user_id, source_type, duration_text, granted_by_id=None, granted_by_role="system", extra=None):
+    try:
+        _db_execute(
+            """INSERT INTO sub_sources (user_id, source_type, duration_text, granted_by_id, granted_by_role, extra, granted_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(user_id) DO UPDATE SET
+                 source_type=excluded.source_type,
+                 duration_text=excluded.duration_text,
+                 granted_by_id=excluded.granted_by_id,
+                 granted_by_role=excluded.granted_by_role,
+                 extra=excluded.extra,
+                 granted_at=excluded.granted_at""",
+            (user_id, source_type, duration_text, granted_by_id, granted_by_role,
+             None if extra is None else str(extra), datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        )
+    except Exception as e:
+        print(f"⚠️ فشل تسجيل مصدر الاشتراك: {e}")
+
+
+def _get_user_display(uid):
+    if not uid:
+        return "غير معروف", None
+    cached = _USER_DISPLAY_CACHE.get(uid)
+    if cached and (time.time() - cached[2] < 600):
+        return cached[0], cached[1]
+    name, uname = None, None
+    try:
+        rows = _db_fetchall("SELECT admin_name, admin_username FROM admins WHERE user_id=?", (uid,))
+        if rows and rows[0][0]:
+            name = rows[0][0]
+            uname = rows[0][1] if rows[0][1] != "لا يوجد" else None
+    except Exception:
+        pass
+    if not name:
+        try:
+            rows = _db_fetchall("SELECT first_name, username FROM merchants WHERE user_id=?", (uid,))
+            if rows and rows[0][0]:
+                name = rows[0][0]
+                uname = rows[0][1]
+        except Exception:
+            pass
+    if not name:
+        try:
+            ch = bot.get_chat(uid)
+            name = ch.first_name or ch.title or str(uid)
+            uname = f"@{ch.username}" if getattr(ch, "username", None) else None
+        except Exception:
+            name = str(uid)
+    _USER_DISPLAY_CACHE[uid] = (name, uname, time.time())
+    return name, uname
+
+
+def get_sub_source_info(uid):
+    rows = _db_fetchall(
+        "SELECT source_type, duration_text, granted_by_id, granted_by_role, extra, granted_at FROM sub_sources WHERE user_id=?",
+        (uid,)
+    )
+    if rows:
+        st, dur, g_id, g_role, extra, ts = rows[0]
+        return {
+            "source_type": st, "duration": dur, "granted_by_id": g_id,
+            "granted_by_role": g_role, "extra": extra, "granted_at": ts
+        }
+    # Fallback للسجلات القديمة قبل التحديث
+    act = _db_fetchall(
+        "SELECT admin_id, extra, ts FROM admin_activity WHERE action='activate' AND target=? ORDER BY id DESC LIMIT 1",
+        (str(uid),)
+    )
+    if act:
+        aid, extra_days, ts = act[0]
+        return {
+            "source_type": "admin_panel",
+            "duration": f"{extra_days} يوم" if extra_days else "غير محدد",
+            "granted_by_id": aid,
+            "granted_by_role": "owner" if aid == OWNER_ID else "admin",
+            "extra": None,
+            "granted_at": ts,
+        }
+    pay = _db_fetchall(
+        "SELECT days, amount, paid_at FROM payments WHERE user_id=? AND status='paid' ORDER BY id DESC LIMIT 1",
+        (uid,)
+    )
+    if pay:
+        days, amount, ts = pay[0]
+        return {
+            "source_type": "payment",
+            "duration": f"{days} يوم",
+            "granted_by_id": None,
+            "granted_by_role": "system",
+            "extra": f"{amount}ج",
+            "granted_at": ts,
+        }
+    ref = _db_fetchall("SELECT referrer_id, date FROM referrals WHERE referred_id=? ORDER BY id DESC LIMIT 1", (uid,))
+    if ref:
+        return {
+            "source_type": "referral",
+            "duration": "1 يوم",
+            "granted_by_id": ref[0][0],
+            "granted_by_role": "system",
+            "extra": None,
+            "granted_at": ref[0][1],
+        }
+    return None
+
+
+def _get_active_subscribers():
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return _db_fetchall(
+        "SELECT user_id, sub_type, expire_date FROM users WHERE is_active=1 AND (expire_date IS NULL OR expire_date > ?) ORDER BY expire_date DESC",
+        (now_str,)
+    )
+
+
+def admin_subscribers_view(page=0):
+    subs = _get_active_subscribers()
+    total = len(subs)
+    per_page = 10
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    page = max(0, min(page, total_pages - 1))
+    chunk = subs[page * per_page:(page + 1) * per_page]
+
+    text = f"<b>👥 المشتركين المفعلين ({total})</b>\n"
+    if total == 0:
+        text += "\nلا يوجد مشتركين مفعلين حالياً."
+    else:
+        text += f"<i>صفحة {page + 1} من {total_pages} — اضغط على أي اسم لعرض التفاصيل:</i>"
+
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    btns = []
+    for uid, _, _ in chunk:
+        name, _ = _get_user_display(uid)
+        label = (name or str(uid)).strip()[:24]
+        btns.append(types.InlineKeyboardButton(text=label, callback_data=f"admin_sub_info_{uid}_{page}", style="primary"))
+    for i in range(0, len(btns), 2):
+        if i + 1 < len(btns):
+            markup.row(btns[i], btns[i + 1])
+        else:
+            markup.add(btns[i])
+
+    nav = []
+    if page > 0:
+        nav.append(types.InlineKeyboardButton(text="⬅️ السابق", callback_data=f"admin_subscribers_{page - 1}", style="primary"))
+    if (page + 1) * per_page < total:
+        nav.append(types.InlineKeyboardButton(text="التالي ➡️", callback_data=f"admin_subscribers_{page + 1}", style="primary"))
+    if nav:
+        markup.row(*nav)
+
+    markup.add(types.InlineKeyboardButton(text="رجوع", callback_data="admin_stats", style="danger", icon_custom_emoji_id='5877536313623711363'))
+    return text, markup
+
+
+def admin_subscriber_detail_view(target_uid, page=0):
+    u = get_user(target_uid)
+    name, uname = _get_user_display(target_uid)
+    info = get_sub_source_info(target_uid)
+
+    source_labels = {
+        "admin_panel": "لوحة الأدمن",
+        "promo_code": "كود هدية",
+        "payment": "دفع تلقائي",
+        "referral": "رابط إحالة",
+        "trial": "فترة تجريبية",
+    }
+
+    if info:
+        src_txt = source_labels.get(info["source_type"], "غير معروف")
+        if info["source_type"] == "promo_code" and info.get("extra"):
+            src_txt += f" (<code>{html.escape(str(info['extra']))}</code>)"
+        dur_txt = info.get("duration") or "غير محدد"
+        role = info.get("granted_by_role")
+        gid = info.get("granted_by_id")
+        if role == "owner":
+            g_name, _ = _get_user_display(OWNER_ID)
+            granter_txt = f"الأونر ({html.escape(str(g_name))} - <code>{OWNER_ID}</code>)"
+        elif role == "admin" and gid:
+            g_name, _ = _get_user_display(gid)
+            granter_txt = f"الأدمن ({html.escape(str(g_name))} - <code>{gid}</code>)"
+        elif info["source_type"] == "promo_code":
+            granter_txt = "غير مسجل (كود قديم)"
+        else:
+            granter_txt = "النظام تلقائياً"
+    else:
+        src_txt = "غير مسجل (اشتراك قديم قبل التحديث)"
+        dur_txt = "غير محدد"
+        granter_txt = "غير مسجل"
+
+    exp_txt = format_date(u["expire"]) if (u and u.get("expire")) else "غير محدد"
+    uname_line = f"🆔 <b>اليوزر:</b> {html.escape(str(uname))}\n" if uname else ""
+    text = (
+        f"<b>👤 تفاصيل المشترك</b>\n\n"
+        f"• <b>الاسم:</b> {html.escape(str(name))}\n"
+        f"{uname_line}"
+        f"• <b>الايدي:</b> <code>{target_uid}</code>\n"
+        f"• <b>ينتهي في:</b> {html.escape(str(exp_txt))}\n"
+        "─────────────────\n"
+        f"📌 <b>طريقة الاشتراك:</b> {src_txt}\n"
+        f"⏳ <b>مدة الاشتراك:</b> {html.escape(str(dur_txt))}\n"
+        f"🛡️ <b>مين فعل الاشتراك:</b> {granter_txt}"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(types.InlineKeyboardButton(text="رجوع", callback_data=f"admin_subscribers_{page}", style="danger", icon_custom_emoji_id='5877536313623711363'))
+    return text, markup
 
 
 def admin_back_button():
@@ -4870,23 +5116,31 @@ AI_CHAT_SYSTEM = BOT_CATALOG + f"""
 
 
 def gemini_generate(api_key, contents, system):
-    """بيرجّع نص رد Gemini. لو الموديل مزحوم/مش متاح بيجرب موديل تاني؛ ويرمي Exception لو كلهم فشلوا"""
+    """بيرجّع نص رد Gemini بسرعة. لو الموديل مزحوم/مش متاح بيجرب موديل تاني؛ ويرمي Exception لو كلهم فشلوا"""
     key = api_key or GEMINI_API_KEY_BOT
     if not key:
         raise Exception("مفتاح Gemini مش متحدد")
     models = [GEMINI_MODEL] + [m for m in GEMINI_FALLBACK_MODELS if m != GEMINI_MODEL]
     last_err = None
     for model in models:
+        gen_cfg = {"temperature": 0.7, "maxOutputTokens": 1200}
+        if "2.5" in model:
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
         for attempt in range(2):
+            payload = {
+                "system_instruction": {"parts": [{"text": system}]},
+                "contents": contents,
+                "generationConfig": dict(gen_cfg),
+            }
             try:
                 r = _tg_session.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                     headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                    json={"system_instruction": {"parts": [{"text": system}]}, "contents": contents},
+                    json=payload,
                     timeout=GEMINI_TIMEOUT)
-            except Exception as e:          # timeout / مشكلة اتصال: نجرب تاني ثم الموديل اللي بعده
+            except Exception as e:
                 last_err = f"{model}: {e}"
-                continue
+                break  # لو timeout ننقل للموديل التالي فوراً بدل ما نضيع وقت
             try:
                 data = r.json()
             except Exception:
@@ -4900,10 +5154,13 @@ def gemini_generate(api_key, contents, system):
                 break
             msg = (data.get("error") or {}).get("message") or f"HTTP {r.status_code}"
             last_err = f"{model}: {msg}"
-            if r.status_code in (429, 500, 502, 503, 504):
-                time.sleep(1.5)             # زحمة مؤقتة: محاولة تانية ثم الموديل اللي بعده
+            if r.status_code == 400 and "thinkingConfig" in gen_cfg and "thinking" in msg.lower():
+                gen_cfg.pop("thinkingConfig", None)
                 continue
-            break                            # 400/403/404...: الموديل ده مش هينفع، نروح للتالي
+            if r.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                time.sleep(0.4)
+                continue
+            break
         print(f"⚠️ Gemini {last_err}")
     raise Exception(last_err or "فشل الاتصال بـ Gemini")
 
@@ -4959,9 +5216,9 @@ def ai_reply_in_bot(message, text):
     hist = ai_hist.setdefault(user_id, [])
     hist.append({"role": "user", "parts": [{"text": text}]})
     try:
-        answer = gemini_generate(GEMINI_API_KEY_BOT, hist[-12:], AI_BOT_SYSTEM)
+        answer = gemini_generate(GEMINI_API_KEY_BOT, hist[-6:], AI_BOT_SYSTEM)
         hist.append({"role": "model", "parts": [{"text": answer}]})
-        del hist[:-12]
+        del hist[:-6]
     except Exception as e:
         hist.pop()
         print(f"⚠️ Gemini (البوت): {e}")
@@ -5208,6 +5465,7 @@ def _pay_finalize(user_id, pay_id, amount, days):
     if not first_time:
         return "done", "الدفعة دي اتفعلت قبل كده."
     expire = activate_paid_days(user_id, days)
+    record_sub_source(user_id, "payment", f"{days} يوم", None, "system", extra=f"{amount}ج")
     try:
         bot.send_message(OWNER_ID, f"💰 <b>دفعة جديدة</b>\nالمستخدم: <code>{user_id}</code>\nالمبلغ: {amount}ج\nالمدة: {days} يوم",
                          parse_mode="HTML")
@@ -7571,8 +7829,8 @@ def _handle_callbacks_inner(call):
                 text = "📋 <b>قائمة الأدمن</b>\n\n"
                 for i, (admin_id, admin_name, admin_username) in enumerate(admins, 1):
                     text += f"<b>{i}.</b>\n"
-                    text += f"👤 <b>الاسم:</b> {admin_name}\n"
-                    text += f"🆔 <b>اليوزر:</b> {admin_username}\n"
+                    text += f"👤 <b>الاسم:</b> {html.escape(str(admin_name))}\n"
+                    text += f"🆔 <b>اليوزر:</b> {html.escape(str(admin_username))}\n"
                     text += f"🔢 <b>الايدي:</b> <code>{admin_id}</code>\n"
                     text += "─────────────────\n"
 
@@ -8248,18 +8506,18 @@ def _handle_callbacks_inner(call):
             total = get_referral_count_all()
             top = get_top_referrers(5)
 
-            text = f"📊 **إحصائيات الإحالات**\n\n"
-            text += f"📌 إجمالي الإحالات: **{total}**\n\n"
-            text += "🏆 **أفضل الداعمين:**\n"
+            text = "📊 <b>إحصائيات الإحالات</b>\n\n"
+            text += f"📌 إجمالي الإحالات: <b>{total}</b>\n\n"
+            text += "🏆 <b>أفضل الداعمين:</b>\n"
 
             if top:
                 for i, (ref_id, count) in enumerate(top, 1):
                     try:
                         chat = bot.get_chat(ref_id)
-                        name = chat.first_name or str(ref_id)
+                        name = html.escape(str(chat.first_name or ref_id))
                         text += f"{i}. {name} - {count} مشترك\n"
-                    except:
-                        text += f"{i}. `{ref_id}` - {count} مشترك\n"
+                    except Exception:
+                        text += f"{i}. <code>{ref_id}</code> - {count} مشترك\n"
             else:
                 text += "لا يوجد إحالات حتى الآن"
 
@@ -8599,13 +8857,38 @@ def _handle_callbacks_inner(call):
             conn.close()
             earn_total, earn_total_n, earn_month, earn_month_n = payment_earnings()
 
-            text = f"<b>الاحصائيات <tg-emoji emoji-id='5254005734823194915'>👋</tg-emoji>\n\n {total} <tg-emoji emoji-id='5251560786035246366'>👋</tg-emoji>\nVIP {paid} <tg-emoji emoji-id='5251297255431892241'>👋</tg-emoji>\nمحظور: {banned} <tg-emoji emoji-id='5253587761490849012'>👋</tg-emoji>\n\n"
+            text = f"<b>الاحصائيات <tg-emoji emoji-id='5254005734823194915'>👋</tg-emoji>\n\nإجمالي المستخدمين: {total} <tg-emoji emoji-id='5251560786035246366'>👋</tg-emoji>\nVIP: {paid} <tg-emoji emoji-id='5251297255431892241'>👋</tg-emoji>\nمحظور: {banned} <tg-emoji emoji-id='5253587761490849012'>👋</tg-emoji>\n\n"
             text += (f"💰 الأرباح (الدفع التلقائي)\n"
                      f"أرباح الشهر ده: {earn_month} ج ({earn_month_n} عملية)\n"
                      f"إجمالي الأرباح: {earn_total} ج ({earn_total_n} عملية)</b>")
 
+            stats_mk = types.InlineKeyboardMarkup(row_width=1)
+            stats_mk.add(types.InlineKeyboardButton(text="👥 المشتركين", callback_data="admin_subscribers_0", style="primary", icon_custom_emoji_id='5895247345708175293'))
+            stats_mk.add(types.InlineKeyboardButton(text="رجوع ", callback_data="admin_menu", style="danger", icon_custom_emoji_id='5877536313623711363'))
+
             send_typing_action(user_id)
-            bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=admin_back_button(), parse_mode=None)
+            bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=stats_mk, parse_mode=None)
+
+        elif data.startswith("admin_subscribers_"):
+            try:
+                page = int(data.split("_")[-1])
+            except Exception:
+                page = 0
+            text, mk = admin_subscribers_view(page)
+            send_typing_action(user_id)
+            bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
+
+        elif data.startswith("admin_sub_info_"):
+            parts = data.split("_")
+            try:
+                target_uid = int(parts[3])
+                page = int(parts[4]) if len(parts) > 4 else 0
+            except Exception:
+                bot.answer_callback_query(call.id, "معرف غير صالح", show_alert=True)
+                return
+            text, mk = admin_subscriber_detail_view(target_uid, page)
+            send_typing_action(user_id)
+            bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=mk, parse_mode="HTML")
 
         elif data == "admin_forcesub":
             channels = get_channels()
@@ -9399,7 +9682,11 @@ def handle_messages(message):
 
         elif step == "awaiting_days" and text:
             try:
-                days = int(text)
+                days = int(text.strip())
+                if days <= 0:
+                    send_typing_action(user_id)
+                    bot.reply_to(message, "<b>عدد الايام يجب ان يكون اكبر من 0</b>")
+                    return
                 target_id = state["target_id"]
                 sub_type = state["sub_type"]
                 expire = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
@@ -9410,7 +9697,7 @@ def handle_messages(message):
                         "active": 1, "sub": sub_type, "expire": expire,
                         "acc1": {"phone": "", "session": "", "clishe": "", "media": None, "media_type": "text", "delay": 0, "status": 1, "replies": 0},
                         "acc2": {"phone": "", "session": "", "clishe": "", "media": None, "media_type": "text", "delay": 0, "status": 1, "replies": 0},
-                        "banned": 0, "daily_downloads": 0, "last_download_date": None
+                        "banned": 0, "lang": "ar", "referral_count": 0, "daily_downloads": 0, "last_download_date": None
                     }
                 else:
                     target["active"] = 1
@@ -9419,8 +9706,11 @@ def handle_messages(message):
 
                 save_user(target_id, target)
                 log_admin_action(user_id, "activate", target_id, days)
+                role = "owner" if user_id == OWNER_ID else "admin"
+                record_sub_source(target_id, "admin_panel", f"{days} يوم", user_id, role)
+                by_label = "المطور" if user_id == OWNER_ID else "الأدمن"
 
-                msg = f"<b>تم تفعيل اشتراكك من قبل المطور</b> <tg-emoji emoji-id='5251635900718282453'>👋</tg-emoji>\n\n" \
+                msg = f"<b>تم تفعيل اشتراكك من قبل {by_label}</b> <tg-emoji emoji-id='5251635900718282453'>👋</tg-emoji>\n\n" \
                       f"• <b>مدة الاشتراك:</b> {days} يوم  <tg-emoji emoji-id='5253618530636559531'>👋</tg-emoji>\n" \
                       f"• <b>تاريخ الانتهاء:</b> {format_date(expire)}  <tg-emoji emoji-id='5253713887500464801'>👋</tg-emoji>\n\n" \
                       f"<blockquote>اضغط /start لاستخدام مميزات البوت <tg-emoji emoji-id='5253587761490849012'>👋</tg-emoji></blockquote>"
@@ -9508,8 +9798,8 @@ def handle_messages(message):
             conn = get_db()
             c = conn.cursor()
             try:
-                c.execute("INSERT INTO promo_codes (code, days, sub_type, max_uses, used) VALUES (?, ?, ?, ?, 0)",
-                          (code, days, sub_type, uses))
+                c.execute("INSERT INTO promo_codes (code, days, sub_type, max_uses, used, created_by) VALUES (?, ?, ?, ?, 0, ?)",
+                          (code, days, sub_type, uses, user_id))
                 conn.commit()
                 conn.close()
 
